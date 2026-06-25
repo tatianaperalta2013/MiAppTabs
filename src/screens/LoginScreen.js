@@ -1,0 +1,143 @@
+import React, { useState } from 'react';
+import {
+  View, Text, TextInput, TouchableOpacity,
+  StyleSheet, Alert, ActivityIndicator, KeyboardAvoidingView, Platform
+} from 'react-native';
+import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'firebase/auth';
+import { auth } from '../config/firebase';
+
+export default function LoginScreen({ navigation }) {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [modo, setModo] = useState('login'); // 'login' o 'registro'
+
+  const handleLogin = async () => {
+    if (!email || !password) {
+      Alert.alert('Error', 'Por favor completá todos los campos');
+      return;
+    }
+    setLoading(true);
+    try {
+      await signInWithEmailAndPassword(auth, email, password);
+      navigation.replace('Dashboard');
+    } catch (error) {
+      Alert.alert('Error', 'Email o contraseña incorrectos');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleRegistro = async () => {
+    if (!email || !password) {
+      Alert.alert('Error', 'Por favor completá todos los campos');
+      return;
+    }
+    if (password.length < 6) {
+      Alert.alert('Error', 'La contraseña debe tener al menos 6 caracteres');
+      return;
+    }
+    setLoading(true);
+    try {
+      await createUserWithEmailAndPassword(auth, email, password);
+      Alert.alert('Cuenta creada', 'Ya podés ingresar con tu nuevo usuario');
+      navigation.replace('Dashboard');
+    } catch (error) {
+      if (error.code === 'auth/email-already-in-use') {
+        Alert.alert('Error', 'Ese email ya está registrado');
+      } else if (error.code === 'auth/invalid-email') {
+        Alert.alert('Error', 'El email no es válido');
+      } else {
+        Alert.alert('Error', 'No se pudo crear la cuenta');
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handlePresionar = () => {
+    if (modo === 'login') {
+      handleLogin();
+    } else {
+      handleRegistro();
+    }
+  };
+
+  const cambiarModo = () => {
+    setModo(modo === 'login' ? 'registro' : 'login');
+  };
+
+  return (
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      style={styles.container}
+    >
+      <View style={styles.inner}>
+        <View style={styles.logoBox}>
+          <Text style={styles.logoIcon}>🛡️</Text>
+          <Text style={styles.logoTitle}>AppHyS</Text>
+          <Text style={styles.logoSub}>Higiene y Seguridad</Text>
+        </View>
+
+        <Text style={styles.label}>Correo electrónico</Text>
+        <TextInput
+          style={styles.input}
+          placeholder="tu@correo.com"
+          placeholderTextColor="#aaa"
+          value={email}
+          onChangeText={setEmail}
+          keyboardType="email-address"
+          autoCapitalize="none"
+        />
+
+        <Text style={styles.label}>Contraseña</Text>
+        <TextInput
+          style={styles.input}
+          placeholder="••••••••"
+          placeholderTextColor="#aaa"
+          value={password}
+          onChangeText={setPassword}
+          secureTextEntry
+        />
+
+        <TouchableOpacity
+          style={styles.btn}
+          onPress={handlePresionar}
+          disabled={loading}
+        >
+          {loading
+            ? <ActivityIndicator color="#1a3a5c" />
+            : <Text style={styles.btnText}>{modo === 'login' ? 'Ingresar' : 'Crear cuenta'}</Text>
+          }
+        </TouchableOpacity>
+
+        <TouchableOpacity onPress={cambiarModo} style={styles.linkContainer}>
+          <Text style={styles.link}>
+            {modo === 'login' ? '¿No tenés cuenta? Registrate' : '¿Ya tenés cuenta? Ingresá'}
+          </Text>
+        </TouchableOpacity>
+      </View>
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#1a3a5c' },
+  inner: { flex: 1, justifyContent: 'center', padding: 28 },
+  logoBox: { alignItems: 'center', marginBottom: 40 },
+  logoIcon: { fontSize: 48, marginBottom: 8 },
+  logoTitle: { fontSize: 28, fontWeight: '700', color: '#fff' },
+  logoSub: { fontSize: 14, color: '#B5D4F4', marginTop: 4 },
+  label: { color: '#B5D4F4', fontSize: 13, marginBottom: 6, marginTop: 14 },
+  input: {
+    backgroundColor: '#ffffff18', borderWidth: 1, borderColor: '#ffffff33',
+    borderRadius: 10, padding: 14, color: '#fff', fontSize: 15
+  },
+  btn: {
+    backgroundColor: '#F4A836', borderRadius: 10,
+    padding: 16, alignItems: 'center', marginTop: 28
+  },
+  btnText: { color: '#1a3a5c', fontWeight: '700', fontSize: 16 },
+  linkContainer: { marginTop: 18, alignItems: 'center' },
+  link: { color: '#B5D4F4', fontSize: 14, textDecorationLine: 'underline' },
+});
