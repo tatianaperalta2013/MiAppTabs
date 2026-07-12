@@ -4,13 +4,15 @@ import {
   StyleSheet, Alert, ActivityIndicator, KeyboardAvoidingView, Platform
 } from 'react-native';
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'firebase/auth';
-import { auth } from '../config/firebase';
+import { doc, setDoc, getDoc } from 'firebase/firestore';
+import { auth, db } from '../config/firebase';
 
 export default function LoginScreen({ navigation }) {
+  const [nombre, setNombre] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
-  const [modo, setModo] = useState('login'); // 'login' o 'registro'
+  const [modo, setModo] = useState('login');
 
   const handleLogin = async () => {
     if (!email || !password) {
@@ -19,8 +21,18 @@ export default function LoginScreen({ navigation }) {
     }
     setLoading(true);
     try {
-      await signInWithEmailAndPassword(auth, email, password);
-      navigation.replace('Dashboard');
+      const credenciales = await signInWithEmailAndPassword(auth, email, password);
+      const uid = credenciales.user.uid;
+
+      // Leer rol desde Firestore
+      const snap = await getDoc(doc(db, 'usuarios', uid));
+      const rol = snap.exists() ? snap.data().rol : 'usuario';
+
+      if (rol === 'admin') {
+        navigation.replace('AdminDashboard');
+      } else {
+        navigation.replace('Dashboard');
+      }
     } catch (error) {
       Alert.alert('Error', 'Email o contraseña incorrectos');
     } finally {
@@ -29,7 +41,7 @@ export default function LoginScreen({ navigation }) {
   };
 
   const handleRegistro = async () => {
-    if (!email || !password) {
+    if (!nombre || !email || !password) {
       Alert.alert('Error', 'Por favor completá todos los campos');
       return;
     }
@@ -39,9 +51,19 @@ export default function LoginScreen({ navigation }) {
     }
     setLoading(true);
     try {
-      await createUserWithEmailAndPassword(auth, email, password);
-      Alert.alert('Cuenta creada', 'Ya podés ingresar con tu nuevo usuario');
-      navigation.replace('Dashboard');
+      const credenciales = await createUserWithEmailAndPassword(auth, email, password);
+      const uid = credenciales.user.uid;
+      await setDoc(doc(db, 'usuarios', uid), {
+        nombre: nombre,
+        email: email,
+        rol: 'usuario',
+        logoUrl: null,
+        gamaColor: 'azul',
+        empresaId: 'tosud',
+        creadoEn: new Date(),
+      });
+      Alert.alert('Cuenta creada', 'Ahora completá tu perfil');
+      navigation.replace('CompletarPerfil');
     } catch (error) {
       if (error.code === 'auth/email-already-in-use') {
         Alert.alert('Error', 'Ese email ya está registrado');
@@ -56,11 +78,8 @@ export default function LoginScreen({ navigation }) {
   };
 
   const handlePresionar = () => {
-    if (modo === 'login') {
-      handleLogin();
-    } else {
-      handleRegistro();
-    }
+    if (modo === 'login') handleLogin();
+    else handleRegistro();
   };
 
   const cambiarModo = () => {
@@ -78,6 +97,19 @@ export default function LoginScreen({ navigation }) {
           <Text style={styles.logoTitle}>AppHyS</Text>
           <Text style={styles.logoSub}>Higiene y Seguridad</Text>
         </View>
+
+        {modo === 'registro' && (
+          <>
+            <Text style={styles.label}>Nombre</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Tu nombre completo"
+              placeholderTextColor="#aaa"
+              value={nombre}
+              onChangeText={setNombre}
+            />
+          </>
+        )}
 
         <Text style={styles.label}>Correo electrónico</Text>
         <TextInput
@@ -100,11 +132,7 @@ export default function LoginScreen({ navigation }) {
           secureTextEntry
         />
 
-        <TouchableOpacity
-          style={styles.btn}
-          onPress={handlePresionar}
-          disabled={loading}
-        >
+        <TouchableOpacity style={styles.btn} onPress={handlePresionar} disabled={loading}>
           {loading
             ? <ActivityIndicator color="#1a3a5c" />
             : <Text style={styles.btnText}>{modo === 'login' ? 'Ingresar' : 'Crear cuenta'}</Text>
@@ -133,10 +161,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#ffffff18', borderWidth: 1, borderColor: '#ffffff33',
     borderRadius: 10, padding: 14, color: '#fff', fontSize: 15
   },
-  btn: {
-    backgroundColor: '#F4A836', borderRadius: 10,
-    padding: 16, alignItems: 'center', marginTop: 28
-  },
+  btn: { backgroundColor: '#F4A836', borderRadius: 10, padding: 16, alignItems: 'center', marginTop: 28 },
   btnText: { color: '#1a3a5c', fontWeight: '700', fontSize: 16 },
   linkContainer: { marginTop: 18, alignItems: 'center' },
   link: { color: '#B5D4F4', fontSize: 14, textDecorationLine: 'underline' },

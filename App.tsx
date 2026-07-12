@@ -7,29 +7,33 @@ import { VisitaProvider } from './src/context/VisitaContext';
 
 import LoginScreen from './src/screens/LoginScreen';
 import DashboardScreen from './src/screens/DashboardScreen';
+import AdminDashboardScreen from './src/screens/AdminDashboardScreen';
+import MisAuditoriasScreen from './src/screens/MisAuditoriasScreen';
 import AuditoriaHySScreen from './src/screens/AuditoriaHySScreen';
 import Auditoria5SScreen from './src/screens/Auditoria5SScreen';
 import InformeFotograficoScreen from './src/screens/InformeFotograficoScreen';
+import PerfilScreen from './src/screens/PerfilScreen';
+import CompletarPerfilScreen from './src/screens/CompletarPerfilScreen';
 
-// Definimos los nombres de pantalla y qué parámetros recibe cada una.
-// "undefined" significa que esa pantalla no necesita recibir ningún parámetro.
 export type RootStackParamList = {
   Login: undefined;
   Dashboard: undefined;
+  AdminDashboard: undefined;
+  MisAuditorias: undefined;
   InformeFotografico: undefined;
   AuditoriaHyS: undefined;
   Auditoria5S: undefined;
   ControlDocumental: undefined;
+  Perfil: undefined;
+  CompletarPerfil: undefined;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
-// Tipamos las props que recibe el componente placeholder
 type ProximamenteScreenProps = {
   route: RouteProp<RootStackParamList, keyof RootStackParamList>;
 };
 
-// Placeholder temporal para los módulos que todavía no construimos
 function ProximamenteScreen({ route }: ProximamenteScreenProps) {
   return (
     <View style={styles.containerProx}>
@@ -46,10 +50,14 @@ export default function App() {
         <Stack.Navigator initialRouteName="Login">
           <Stack.Screen name="Login" component={LoginScreen} options={{ headerShown: false }} />
           <Stack.Screen name="Dashboard" component={DashboardScreen} options={{ headerShown: false }} />
+          <Stack.Screen name="AdminDashboard" component={AdminDashboardScreen} options={{ headerShown: false }} />
+          <Stack.Screen name="MisAuditorias" component={MisAuditoriasScreen} options={{ title: 'Mis Auditorías' }} />
           <Stack.Screen name="InformeFotografico" component={InformeFotograficoScreen} options={{ title: 'Informe Fotográfico' }} />
           <Stack.Screen name="AuditoriaHyS" component={AuditoriaHySScreen} options={{ title: 'Auditoría HyS' }} />
           <Stack.Screen name="Auditoria5S" component={Auditoria5SScreen} options={{ title: 'Auditoría 5S' }} />
           <Stack.Screen name="ControlDocumental" component={ProximamenteScreen} options={{ title: 'Control Documental' }} />
+          <Stack.Screen name="Perfil" component={PerfilScreen} options={{ title: 'Mi Perfil' }} />
+          <Stack.Screen name="CompletarPerfil" component={CompletarPerfilScreen} options={{ headerShown: false }} />
         </Stack.Navigator>
       </NavigationContainer>
     </VisitaProvider>

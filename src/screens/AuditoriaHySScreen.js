@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity,
   StyleSheet, Alert, ScrollView, ActivityIndicator
@@ -6,32 +6,84 @@ import {
 import * as Print from 'expo-print';
 import * as MailComposer from 'expo-mail-composer';
 import { checklistHyS } from '../data/checklistHyS';
+import { LOGO_TOSUD_BASE64 } from '../data/logoBase64';
 import { useVisita } from '../context/VisitaContext';
 import { auth } from '../config/firebase';
+import {
+  buscarAuditoriaEnProgreso,
+  crearAuditoriaEnProgreso,
+  actualizarProgresoAuditoria,
+  marcarAuditoriaCompleta,
+  subirPdfYGuardarUrl,
+  buscarUltimaAuditoriaCompletaPorObra,
+} from '../utils/auditoriasFirestore';
+
+function formatearFechaHoy() {
+  const hoy = new Date();
+  const dia = String(hoy.getDate()).padStart(2, '0');
+  const mes = String(hoy.getMonth() + 1).padStart(2, '0');
+  const anio = hoy.getFullYear();
+  return `${dia}/${mes}/${anio}`;
+}
 
 export default function AuditoriaHySScreen({ navigation }) {
   const visita = useVisita();
   const [etapa, setEtapa] = useState('datos'); // 'datos' o 'checklist'
   const [obra, setObra] = useState(visita.obra || '');
-  const [fecha, setFecha] = useState(visita.fecha || '');
+  const [fecha, setFecha] = useState(visita.fecha || formatearFechaHoy());
+  const [auditoriaId, setAuditoriaId] = useState(null);
+  const [cargandoInicio, setCargandoInicio] = useState(true);
+  const timerGuardado = useRef(null);
 
   useEffect(() => {
     if (visita.hayVisitaActiva) {
       setObra(visita.obra);
       setFecha(visita.fecha);
     }
+    revisarSiHayEnProgreso();
   }, []);
 
-  // estadoItems: { idDelItem: { cumple: true } } o { idDelItem: { cumple: false, descuento: -2|-6|-10 } }
+  const revisarSiHayEnProgreso = async () => {
+    try {
+      const encontrada = await buscarAuditoriaEnProgreso('hys');
+      if (encontrada) {
+        Alert.alert(
+          'Auditoría sin terminar',
+          `Tenés una auditoría de "${encontrada.obra}" (${encontrada.fecha}) sin terminar. ¿Querés continuarla?`,
+          [
+            { text: 'Empezar nueva', style: 'cancel', onPress: () => setCargandoInicio(false) },
+            { text: 'Continuar', onPress: () => continuarAuditoria(encontrada) },
+          ]
+        );
+      } else {
+        setCargandoInicio(false);
+      }
+    } catch (error) {
+      console.log('Error buscando auditoría en progreso:', error);
+      setCargandoInicio(false);
+    }
+  };
+
+  const continuarAuditoria = (encontrada) => {
+    setAuditoriaId(encontrada.id);
+    setObra(encontrada.obra);
+    setFecha(encontrada.fecha);
+    setEstadoItems(encontrada.checklist || {});
+    visita.iniciarVisita(encontrada.obra, encontrada.fecha);
+    setEtapa('checklist');
+    setCargandoInicio(false);
+  };
+
+  // estadoItems: { idDelItem: { cumple: true } } o { idDelItem: { cumple: false, descuento: -2|-6|-10 } } o { idDelItem: { na: true } }
   const [estadoItems, setEstadoItems] = useState({});
 
   const REFERENCIAS = {
-    '-2': { nombre: 'Condición leve', hex: '#F4A836' },
-    '-6': { nombre: 'Condición media', hex: '#FF8C42' },
-    '-10': { nombre: 'Condición grave', hex: '#ff453a' },
+    '-2': { nombre: 'Condición leve', hex: '#F5C518' },
+    '-6': { nombre: 'Condición media', hex: '#FF7A00' },
+    '-10': { nombre: 'Condición grave', hex: '#E30613' },
   };
 
-  const iniciarChecklist = () => {
+  const iniciarChecklist = async () => {
     if (!obra || !fecha) {
       Alert.alert('Error', 'Completá obra y fecha antes de continuar');
       return;
@@ -39,6 +91,28 @@ export default function AuditoriaHySScreen({ navigation }) {
     if (!visita.hayVisitaActiva) {
       visita.iniciarVisita(obra, fecha);
     }
+
+    try {
+      const anterior = await buscarUltimaAuditoriaCompletaPorObra('hys', obra.trim());
+      if (anterior) {
+        Alert.alert(
+          'Auditoría anterior encontrada',
+          `Ya existe una auditoría HyS completa en "${obra}" (${anterior.fecha}). ¿Querés partir de esa como base?`,
+          [
+            { text: 'Empezar en blanco', style: 'cancel', onPress: () => arrancarChecklistNuevo() },
+            { text: 'Partir de la anterior', onPress: () => arrancarChecklistDesdeAnterior(anterior) },
+          ]
+        );
+        return;
+      }
+    } catch (error) {
+      console.log('Error buscando auditoría anterior por dirección:', error);
+    }
+
+    arrancarChecklistNuevo();
+  };
+
+  const arrancarChecklistNuevo = async () => {
     const inicial = {};
     checklistHyS.forEach((cat) => {
       cat.items.forEach((item) => {
@@ -46,38 +120,114 @@ export default function AuditoriaHySScreen({ navigation }) {
       });
     });
     setEstadoItems(inicial);
+
+    try {
+      const nuevoId = await crearAuditoriaEnProgreso('hys', obra, fecha);
+      setAuditoriaId(nuevoId);
+    } catch (error) {
+      console.log('Error creando auditoría en Firestore:', error);
+    }
+
     setEtapa('checklist');
+  };
+
+  const arrancarChecklistDesdeAnterior = async (anterior) => {
+    setEstadoItems(anterior.checklist || {});
+
+    try {
+      const nuevoId = await crearAuditoriaEnProgreso('hys', obra, fecha);
+      setAuditoriaId(nuevoId);
+      await actualizarProgresoAuditoria(nuevoId, anterior.checklist || {}, anterior.puntaje || 100);
+    } catch (error) {
+      console.log('Error creando auditoría desde anterior:', error);
+    }
+
+    setEtapa('checklist');
+  };
+
+  // Guarda en Firestore 2 segundos después del último cambio (debounce)
+  const programarGuardado = (nuevoEstadoItems, nuevoPuntaje) => {
+    if (!auditoriaId) return;
+    if (timerGuardado.current) clearTimeout(timerGuardado.current);
+    timerGuardado.current = setTimeout(() => {
+      actualizarProgresoAuditoria(auditoriaId, nuevoEstadoItems, nuevoPuntaje).catch((error) => {
+        console.log('Error guardando progreso:', error);
+      });
+    }, 2000);
   };
 
   const toggleItem = (id) => {
     setEstadoItems((prev) => {
       const actual = prev[id];
+      let nuevo;
       if (actual.cumple) {
-        // Pasa a "no cumple", sin descuento elegido todavía
-        return { ...prev, [id]: { cumple: false, descuento: null } };
+        nuevo = { ...prev, [id]: { cumple: false, descuento: null } };
+      } else {
+        nuevo = { ...prev, [id]: { cumple: true, descuento: 0 } };
       }
-      // Si ya estaba en "no cumple", al tocar de nuevo vuelve a cumplir
-      return { ...prev, [id]: { cumple: true, descuento: 0 } };
+      programarGuardado(nuevo, calcularPuntaje(nuevo));
+      return nuevo;
+    });
+  };
+
+  const toggleNA = (id) => {
+    setEstadoItems((prev) => {
+      const actual = prev[id];
+      let nuevo;
+      if (actual && actual.na) {
+        nuevo = { ...prev, [id]: { cumple: true, descuento: 0 } };
+      } else {
+        nuevo = { ...prev, [id]: { na: true } };
+      }
+      programarGuardado(nuevo, calcularPuntaje(nuevo));
+      return nuevo;
     });
   };
 
   const elegirDescuento = (id, descuento) => {
-    setEstadoItems((prev) => ({ ...prev, [id]: { cumple: false, descuento } }));
+    setEstadoItems((prev) => {
+      const nuevo = { ...prev, [id]: { cumple: false, descuento } };
+      programarGuardado(nuevo, calcularPuntaje(nuevo));
+      return nuevo;
+    });
+  };
+
+  // Puntaje = % de cumplimiento (Sí / (Sí + No)) excluyendo los N/A, igual que la planilla original
+  const calcularPuntaje = (items) => {
+    let si = 0;
+    let no = 0;
+    Object.values(items).forEach((it) => {
+      if (it.na) return;
+      if (it.cumple === true) si++;
+      if (it.cumple === false) no++;
+    });
+    const total = si + no;
+    if (total === 0) return 100;
+    return Math.round((si / total) * 100);
+  };
+
+  const nivelCumplimiento = (pct) => {
+    if (pct < 60) return { texto: 'Bajo cumplimiento', color: '#E30613' };
+    if (pct <= 90) return { texto: 'Regular cumplimiento', color: '#FF7A00' };
+    return { texto: 'Excelente cumplimiento', color: '#00C853' };
   };
 
   const observaciones = [];
+  let totalNA = 0;
   checklistHyS.forEach((cat) => {
     cat.items.forEach((item) => {
-      if (estadoItems[item.id] && estadoItems[item.id].cumple === false) {
-        observaciones.push({ ...item, descuento: estadoItems[item.id].descuento });
+      const estado = estadoItems[item.id];
+      if (estado && estado.na) totalNA++;
+      if (estado && estado.cumple === false) {
+        observaciones.push({ ...item, descuento: estado.descuento });
       }
     });
   });
 
   const totalItems = checklistHyS.reduce((acc, c) => acc + c.items.length, 0);
   const totalNoCumple = observaciones.length;
-  const sumaDescuentos = observaciones.reduce((acc, o) => acc + Math.abs(o.descuento || 0), 0);
-  const puntaje = Math.max(0, 100 - sumaDescuentos);
+  const puntaje = calcularPuntaje(estadoItems);
+  const nivel = nivelCumplimiento(puntaje);
 
   const [generandoPdf, setGenerandoPdf] = useState(false);
 
@@ -107,6 +257,14 @@ export default function AuditoriaHySScreen({ navigation }) {
       <table style="width:100%; border-collapse:collapse; font-size:12px;">
         ${cat.items.map((item) => {
           const estado = estadoItems[item.id] || { cumple: true };
+          if (estado.na) {
+            return `
+              <tr style="background:#eeeeee;">
+                <td style="padding:4px; width:30px; text-align:center;">⚪</td>
+                <td style="padding:4px; color:#888;">${item.id}. ${item.texto} <strong>(N/A)</strong></td>
+              </tr>
+            `;
+          }
           const ref = !estado.cumple ? (REFERENCIAS[String(estado.descuento)] || REFERENCIAS['-2']) : null;
           const fondo = estado.cumple ? '#ffffff' : (ref.hex + '33');
           return `
@@ -125,7 +283,7 @@ export default function AuditoriaHySScreen({ navigation }) {
         <body style="font-family: Arial, sans-serif; color:#222; padding:20px;">
           <table style="width:100%; border-bottom:3px solid #1a3a5c; margin-bottom:16px;">
             <tr>
-              <td style="font-size:22px; font-weight:bold; color:#1a3a5c;">AppHyS</td>
+              <td style="width:180px;"><img src="data:image/png;base64,${LOGO_TOSUD_BASE64}" style="max-width:160px; max-height:60px;" /></td>
               <td style="text-align:right; font-size:14px; color:#1a3a5c;">
                 AUDITORÍA DE HIGIENE Y SEGURIDAD<br/>
                 Decreto 911/96 - Ley 19.587 - Res. 231/96
@@ -140,10 +298,10 @@ export default function AuditoriaHySScreen({ navigation }) {
             </tr>
           </table>
 
-          <table style="width:100%; background:#F4A836; border-radius:8px; margin-bottom:20px;">
+          <table style="width:100%; background:${nivel.color}; border-radius:8px; margin-bottom:20px;">
             <tr>
               <td style="padding:10px; text-align:center; font-weight:bold; color:#1a3a5c; font-size:15px;">
-                Puntaje: ${puntaje} / 100 (${totalNoCumple} desvío(s) detectado(s))
+                % de Cumplimiento: ${puntaje}% — ${nivel.texto} (${totalNoCumple} desvío(s), ${totalNA} N/A)
               </td>
             </tr>
           </table>
@@ -157,10 +315,18 @@ export default function AuditoriaHySScreen({ navigation }) {
 
           <table style="width:100%; margin-top:24px; border-top:2px solid #1a3a5c; padding-top:10px; font-size:11px;">
             <tr>
-              <td style="font-weight:bold; padding-right:10px;">REFERENCIAS:</td>
-              <td><span style="display:inline-block; width:12px; height:12px; background:#F4A836; margin-right:4px;"></span> Condición leve (-2)</td>
-              <td><span style="display:inline-block; width:12px; height:12px; background:#FF8C42; margin-right:4px;"></span> Condición media (-6)</td>
-              <td><span style="display:inline-block; width:12px; height:12px; background:#ff453a; margin-right:4px;"></span> Condición grave (-10)</td>
+              <td style="font-weight:bold; padding-right:10px;">GRAVEDAD:</td>
+              <td><span style="display:inline-block; width:12px; height:12px; background:#F5C518; margin-right:4px;"></span> Condición leve (-2)</td>
+              <td><span style="display:inline-block; width:12px; height:12px; background:#FF7A00; margin-right:4px;"></span> Condición media (-6)</td>
+              <td><span style="display:inline-block; width:12px; height:12px; background:#E30613; margin-right:4px;"></span> Condición grave (-10)</td>
+            </tr>
+          </table>
+          <table style="width:100%; margin-top:10px; font-size:11px;">
+            <tr>
+              <td style="font-weight:bold; padding-right:10px;">% CUMPLIMIENTO:</td>
+              <td><span style="display:inline-block; width:12px; height:12px; background:#E30613; margin-right:4px;"></span> Bajo (&lt;60%)</td>
+              <td><span style="display:inline-block; width:12px; height:12px; background:#FF7A00; margin-right:4px;"></span> Regular (60-90%)</td>
+              <td><span style="display:inline-block; width:12px; height:12px; background:#00C853; margin-right:4px;"></span> Excelente (&gt;90%)</td>
             </tr>
           </table>
         </body>
@@ -178,7 +344,15 @@ export default function AuditoriaHySScreen({ navigation }) {
     setGenerandoPdf(true);
     try {
       const uri = await generarPdf();
-      await visita.registrarModuloCompletado('AuditoriaHyS', uri, `Puntaje ${puntaje}/100`);
+      if (auditoriaId) {
+        await marcarAuditoriaCompleta(auditoriaId, puntaje);
+        try {
+          await subirPdfYGuardarUrl(auditoriaId, 'hys', uri);
+        } catch (error) {
+          console.log('Error subiendo PDF a Storage:', error);
+        }
+      }
+      await visita.registrarModuloCompletado('AuditoriaHyS', uri, `${puntaje}% cumplimiento`);
       navigation.navigate('Dashboard');
     } catch (error) {
       Alert.alert('Error', 'No se pudo generar el PDF');
@@ -201,16 +375,32 @@ export default function AuditoriaHySScreen({ navigation }) {
       await MailComposer.composeAsync({
         recipients: [email],
         subject: `Auditoría HyS - ${obra} - ${fecha}`,
-        body: `Se adjunta el informe de Auditoría de Higiene y Seguridad correspondiente a la obra ${obra}, fecha ${fecha}.\n\nPuntaje: ${puntaje}/100 (${totalNoCumple} desvío(s) detectado(s))`,
+        body: `Se adjunta el informe de Auditoría de Higiene y Seguridad correspondiente a la obra ${obra}, fecha ${fecha}.\n\n% de Cumplimiento: ${puntaje}% (${totalNoCumple} desvío(s) detectado(s), ${totalNA} N/A)`,
         attachments: [uri],
       });
-      await visita.registrarModuloCompletado('AuditoriaHyS', uri, `Puntaje ${puntaje}/100`);
+      if (auditoriaId) {
+        await marcarAuditoriaCompleta(auditoriaId, puntaje);
+        try {
+          await subirPdfYGuardarUrl(auditoriaId, 'hys', uri);
+        } catch (error) {
+          console.log('Error subiendo PDF a Storage:', error);
+        }
+      }
+      await visita.registrarModuloCompletado('AuditoriaHyS', uri, `${puntaje}% cumplimiento`);
     } catch (error) {
       Alert.alert('Error', 'No se pudo generar o enviar el PDF');
     } finally {
       setGenerandoPdf(false);
     }
   };
+
+  if (cargandoInicio) {
+    return (
+      <View style={[styles.containerModulo, { justifyContent: 'center' }]}>
+        <ActivityIndicator color="#fff" size="large" />
+      </View>
+    );
+  }
 
   // -------- ETAPA 1: datos de obra --------
   if (etapa === 'datos') {
@@ -252,9 +442,12 @@ export default function AuditoriaHySScreen({ navigation }) {
         <Text style={styles.tituloModulo}>📋 {obra}</Text>
         <Text style={styles.subModulo}>{fecha}</Text>
 
-        <View style={styles.resumenBox}>
+        <View style={[styles.resumenBox, { backgroundColor: nivel.color }]}>
           <Text style={styles.resumenTexto}>
-            Puntaje: {puntaje} / 100 ({totalNoCumple} desvío(s))
+            % Cumplimiento: {puntaje}%
+          </Text>
+          <Text style={styles.resumenNivel}>
+            {nivel.texto} · {totalNoCumple} desvío(s) · {totalNA} N/A
           </Text>
         </View>
 
@@ -263,25 +456,38 @@ export default function AuditoriaHySScreen({ navigation }) {
             <Text style={styles.categoriaTitulo}>{cat.categoria}</Text>
             {cat.items.map((item) => {
               const estado = estadoItems[item.id] || { cumple: true };
-              const ref = !estado.cumple && estado.descuento ? REFERENCIAS[String(estado.descuento)] : null;
+              const esNA = !!estado.na;
+              const ref = !esNA && !estado.cumple && estado.descuento ? REFERENCIAS[String(estado.descuento)] : null;
               return (
                 <View key={item.id}>
-                  <TouchableOpacity
-                    style={[
-                      styles.itemCheck,
-                      !estado.cumple && styles.itemCheckNo,
-                      ref && { backgroundColor: ref.hex + '33', borderColor: ref.hex },
-                    ]}
-                    onPress={() => toggleItem(item.id)}
-                  >
-                    <Text style={styles.itemCheckBox}>{estado.cumple ? '✅' : '❌'}</Text>
-                    <Text style={styles.itemCheckTexto}>
-                      {item.id}. {item.texto}
-                      {ref ? ` (${estado.descuento} pts)` : ''}
-                    </Text>
-                  </TouchableOpacity>
+                  <View style={styles.filaItemConNA}>
+                    <TouchableOpacity
+                      style={[
+                        styles.itemCheck,
+                        !esNA && !estado.cumple && styles.itemCheckNo,
+                        esNA && styles.itemCheckNA,
+                        ref && { backgroundColor: ref.hex + '33', borderColor: ref.hex },
+                      ]}
+                      onPress={() => !esNA && toggleItem(item.id)}
+                      disabled={esNA}
+                    >
+                      <Text style={styles.itemCheckBox}>{esNA ? '⚪' : (estado.cumple ? '✅' : '❌')}</Text>
+                      <Text style={[styles.itemCheckTexto, esNA && styles.itemCheckTextoNA]}>
+                        {item.id}. {item.texto}
+                        {ref ? ` (${estado.descuento} pts)` : ''}
+                        {esNA ? ' (No aplica)' : ''}
+                      </Text>
+                    </TouchableOpacity>
 
-                  {!estado.cumple && (
+                    <TouchableOpacity
+                      style={[styles.botonNA, esNA && styles.botonNAActivo]}
+                      onPress={() => toggleNA(item.id)}
+                    >
+                      <Text style={[styles.botonNATexto, esNA && styles.botonNATextoActivo]}>N/A</Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  {!esNA && !estado.cumple && (
                     <View style={styles.descuentosRow}>
                       {[-2, -6, -10].map((valor) => {
                         const refBtn = REFERENCIAS[String(valor)];
@@ -335,18 +541,31 @@ export default function AuditoriaHySScreen({ navigation }) {
         </View>
 
         <View style={styles.referenciasBox}>
-          <Text style={styles.referenciasTitulo}>Referencias</Text>
+          <Text style={styles.referenciasTitulo}>Referencias - Gravedad</Text>
           <View style={styles.referenciaItem}>
-            <View style={[styles.referenciaColor, { backgroundColor: '#F4A836' }]} />
+            <View style={[styles.referenciaColor, { backgroundColor: '#F5C518' }]} />
             <Text style={styles.referenciaTexto}>Condición leve (-2 pts)</Text>
           </View>
           <View style={styles.referenciaItem}>
-            <View style={[styles.referenciaColor, { backgroundColor: '#FF8C42' }]} />
+            <View style={[styles.referenciaColor, { backgroundColor: '#FF7A00' }]} />
             <Text style={styles.referenciaTexto}>Condición media (-6 pts)</Text>
           </View>
           <View style={styles.referenciaItem}>
-            <View style={[styles.referenciaColor, { backgroundColor: '#ff453a' }]} />
+            <View style={[styles.referenciaColor, { backgroundColor: '#E30613' }]} />
             <Text style={styles.referenciaTexto}>Condición grave (-10 pts)</Text>
+          </View>
+          <Text style={[styles.referenciasTitulo, { marginTop: 12 }]}>Referencias - % Cumplimiento</Text>
+          <View style={styles.referenciaItem}>
+            <View style={[styles.referenciaColor, { backgroundColor: '#E30613' }]} />
+            <Text style={styles.referenciaTexto}>Bajo cumplimiento (&lt;60%)</Text>
+          </View>
+          <View style={styles.referenciaItem}>
+            <View style={[styles.referenciaColor, { backgroundColor: '#FF7A00' }]} />
+            <Text style={styles.referenciaTexto}>Regular cumplimiento (60-90%)</Text>
+          </View>
+          <View style={styles.referenciaItem}>
+            <View style={[styles.referenciaColor, { backgroundColor: '#00C853' }]} />
+            <Text style={styles.referenciaTexto}>Excelente cumplimiento (&gt;90%)</Text>
           </View>
         </View>
 
@@ -395,20 +614,31 @@ const styles = StyleSheet.create({
   btnTxt: { color: '#1a3a5c', fontWeight: '700', fontSize: 16 },
   infoChecklist: { color: '#7a99b8', fontSize: 12, textAlign: 'center', marginTop: 14 },
 
-  resumenBox: { backgroundColor: '#F4A836', borderRadius: 10, padding: 12, marginBottom: 16, marginTop: 4 },
+  resumenBox: { borderRadius: 10, padding: 12, marginBottom: 16, marginTop: 4 },
   resumenTexto: { color: '#1a3a5c', fontWeight: '700', fontSize: 15, textAlign: 'center' },
+  resumenNivel: { color: '#1a3a5c', fontWeight: '600', fontSize: 13, textAlign: 'center', marginTop: 2 },
 
   categoriaTitulo: {
     color: '#F4A836', fontWeight: '700', fontSize: 14,
     marginBottom: 8, marginTop: 4, textTransform: 'uppercase'
   },
+  filaItemConNA: { flexDirection: 'row', alignItems: 'stretch', marginBottom: 6, gap: 6 },
   itemCheck: {
-    flexDirection: 'row', alignItems: 'flex-start', backgroundColor: '#ffffff10',
-    borderRadius: 8, padding: 10, marginBottom: 6
+    flex: 1, flexDirection: 'row', alignItems: 'flex-start', backgroundColor: '#ffffff10',
+    borderRadius: 8, padding: 10
   },
   itemCheckNo: { backgroundColor: '#ff453a22', borderWidth: 1, borderColor: '#ff453a55' },
+  itemCheckNA: { backgroundColor: '#ffffff08', opacity: 0.6 },
   itemCheckBox: { fontSize: 16, marginRight: 8 },
   itemCheckTexto: { color: '#fff', fontSize: 13, flex: 1, flexWrap: 'wrap' },
+  itemCheckTextoNA: { color: '#9aa5b1', fontStyle: 'italic' },
+  botonNA: {
+    width: 42, borderRadius: 8, backgroundColor: '#ffffff10', borderWidth: 1, borderColor: '#ffffff33',
+    justifyContent: 'center', alignItems: 'center'
+  },
+  botonNAActivo: { backgroundColor: '#ffffff', borderColor: '#ffffff' },
+  botonNATexto: { color: '#B5D4F4', fontWeight: '700', fontSize: 11 },
+  botonNATextoActivo: { color: '#1a3a5c' },
 
   observacionesBox: { backgroundColor: '#ffffff14', borderRadius: 10, padding: 14, marginTop: 10 },
   observacionesTitulo: { color: '#fff', fontWeight: '700', fontSize: 16, marginBottom: 10 },

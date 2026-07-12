@@ -40,6 +40,9 @@ export default function DashboardScreen({ navigation }) {
       return;
     }
 
+    const horaActual = new Date().getHours();
+    const saludo = horaActual < 12 ? 'Buen día' : 'Buenas tardes';
+
     setEnviando(true);
     try {
       const disponible = await MailComposer.isAvailableAsync();
@@ -48,13 +51,10 @@ export default function DashboardScreen({ navigation }) {
         setEnviando(false);
         return;
       }
-
-      console.log('Cantidad de adjuntos a enviar:', adjuntos.length, adjuntos);
-
       await MailComposer.composeAsync({
         recipients: [email],
         subject: `Auditoría - ${visita.obra} - ${visita.fecha}`,
-        body: `Se adjuntan los informes correspondientes a la obra ${visita.obra}, fecha ${visita.fecha}.\n\nSe realizó: ${listaModulos}\n\n(Si solo ves un archivo adjunto al revisar el mail, puede que tu app de correo solo permita ver uno por vez en la vista previa: tocá el mail para ver todos los adjuntos antes de enviarlo).`,
+        body: `Estimados,\n\n${saludo}. Espero se encuentren muy bien.\n\nPor la presente se envían los informes correspondientes a la obra ${visita.obra}, realizados en la fecha ${visita.fecha}. Se realizó lo siguiente: ${listaModulos}.\n\nAnte cualquier consulta, quedo a disposición.\n\nSaludos cordiales.`,
         attachments: adjuntos,
       });
     } catch (error) {
@@ -68,6 +68,12 @@ export default function DashboardScreen({ navigation }) {
     <ScrollView style={styles.container} contentContainerStyle={{ padding: 24, paddingTop: 50 }}>
       <Text style={styles.titulo}>🛡️ AppHyS</Text>
       <Text style={styles.sub}>{email}</Text>
+
+      <View style={styles.botonesTop}>
+        <TouchableOpacity onPress={() => navigation.navigate('MisAuditorias')} style={styles.linkBtn}>
+          <Text style={styles.linkBtnTexto}>📂 Mis Auditorías</Text>
+        </TouchableOpacity>
+      </View>
 
       {visita.hayVisitaActiva && (
         <View style={styles.visitaBox}>
@@ -122,7 +128,11 @@ export default function DashboardScreen({ navigation }) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#1a3a5c' },
   titulo: { color: '#fff', fontSize: 26, fontWeight: '700', textAlign: 'center' },
-  sub: { color: '#B5D4F4', fontSize: 13, textAlign: 'center', marginBottom: 18 },
+  sub: { color: '#B5D4F4', fontSize: 13, textAlign: 'center', marginBottom: 4 },
+
+  botonesTop: { flexDirection: 'row', justifyContent: 'center', gap: 10, marginBottom: 18 },
+  linkBtn: { backgroundColor: '#ffffff14', borderRadius: 20, paddingVertical: 6, paddingHorizontal: 14 },
+  linkBtnTexto: { color: '#F4A836', fontSize: 13, fontWeight: '600' },
 
   visitaBox: { backgroundColor: '#F4A83622', borderWidth: 1, borderColor: '#F4A836', borderRadius: 12, padding: 14, marginBottom: 18 },
   visitaTitulo: { color: '#F4A836', fontWeight: '700', fontSize: 13, textTransform: 'uppercase' },

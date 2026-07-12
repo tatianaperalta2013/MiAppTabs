@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity,
   StyleSheet, Alert, FlatList, Image, Modal, ScrollView, ActivityIndicator
@@ -8,8 +8,16 @@ import * as Print from 'expo-print';
 import * as MailComposer from 'expo-mail-composer';
 import * as FileSystem from 'expo-file-system/legacy';
 import { checklistHyS } from '../data/checklistHyS';
+import { LOGO_TOSUD_BASE64 } from '../data/logoBase64';
 import { useVisita } from '../context/VisitaContext';
 import { auth } from '../config/firebase';
+import {
+  buscarAuditoriaEnProgreso,
+  crearAuditoriaEnProgreso,
+  actualizarProgresoFotografico,
+  marcarFotograficoCompleto,
+  subirPdfYGuardarUrl,
+} from '../utils/auditoriasFirestore';
 
 // Aplanamos los 252 ítems de HyS en una sola lista, para buscar por palabra sin pasar por categorías
 const bancoDeRiesgos = [];
@@ -20,25 +28,78 @@ checklistHyS.forEach((cat) => {
 });
 
 const COLORES = {
-  verde: { nombre: 'Condición segura', hex: '#4cd964' },
-  amarillo: { nombre: 'Condición insegura - reiterada', hex: '#F4A836' },
-  rojo: { nombre: 'Condición grave', hex: '#ff453a' },
+  verde: { nombre: 'Condición segura', hex: '#00C853' },
+  amarillo: { nombre: 'Condición insegura - reiterada', hex: '#FF7A00' },
+  rojo: { nombre: 'Condición grave', hex: '#E30613' },
 };
+
+function formatearFechaHoy() {
+  const hoy = new Date();
+  const dia = String(hoy.getDate()).padStart(2, '0');
+  const mes = String(hoy.getMonth() + 1).padStart(2, '0');
+  const anio = hoy.getFullYear();
+  return `${dia}/${mes}/${anio}`;
+}
 
 export default function InformeFotograficoScreen({ navigation }) {
   const visita = useVisita();
   const [etapa, setEtapa] = useState('datos'); // 'datos' o 'lista'
   const [obra, setObra] = useState(visita.obra || '');
-  const [fecha, setFecha] = useState(visita.fecha || '');
+  const [fecha, setFecha] = useState(visita.fecha || formatearFechaHoy());
   const [hallazgos, setHallazgos] = useState([]);
   const [generandoPdf, setGenerandoPdf] = useState(false);
+  const [auditoriaId, setAuditoriaId] = useState(null);
+  const [cargandoInicio, setCargandoInicio] = useState(true);
+  const timerGuardado = useRef(null);
 
   useEffect(() => {
     if (visita.hayVisitaActiva) {
       setObra(visita.obra);
       setFecha(visita.fecha);
     }
+    revisarSiHayEnProgreso();
   }, []);
+
+  const revisarSiHayEnProgreso = async () => {
+    try {
+      const encontrada = await buscarAuditoriaEnProgreso('fotografico');
+      if (encontrada) {
+        Alert.alert(
+          'Informe sin terminar',
+          `Tenés un Informe Fotográfico de "${encontrada.obra}" (${encontrada.fecha}) sin terminar. ¿Querés continuarlo?`,
+          [
+            { text: 'Empezar nuevo', style: 'cancel', onPress: () => setCargandoInicio(false) },
+            { text: 'Continuar', onPress: () => continuarInforme(encontrada) },
+          ]
+        );
+      } else {
+        setCargandoInicio(false);
+      }
+    } catch (error) {
+      console.log('Error buscando informe fotográfico en progreso:', error);
+      setCargandoInicio(false);
+    }
+  };
+
+  const continuarInforme = (encontrada) => {
+    setAuditoriaId(encontrada.id);
+    setObra(encontrada.obra);
+    setFecha(encontrada.fecha);
+    setHallazgos(encontrada.hallazgos || []);
+    visita.iniciarVisita(encontrada.obra, encontrada.fecha);
+    setEtapa('lista');
+    setCargandoInicio(false);
+  };
+
+  const programarGuardado = (nuevosHallazgos) => {
+    if (!auditoriaId) return;
+    if (timerGuardado.current) clearTimeout(timerGuardado.current);
+    timerGuardado.current = setTimeout(() => {
+      actualizarProgresoFotografico(auditoriaId, nuevosHallazgos).catch((error) => {
+        console.log('Error guardando progreso fotográfico:', error);
+      });
+    }, 2000);
+  };
 
   const [modalVisible, setModalVisible] = useState(false);
   const [editandoId, setEditandoId] = useState(null);
@@ -51,13 +112,19 @@ export default function InformeFotograficoScreen({ navigation }) {
   const [colorSeleccionado, setColorSeleccionado] = useState('amarillo');
   const [fotos, setFotos] = useState([]); // array de URIs
 
-  const iniciarInforme = () => {
+  const iniciarInforme = async () => {
     if (!obra || !fecha) {
       Alert.alert('Error', 'Completá obra y fecha antes de continuar');
       return;
     }
     if (!visita.hayVisitaActiva) {
       visita.iniciarVisita(obra, fecha);
+    }
+    try {
+      const nuevoId = await crearAuditoriaEnProgreso('fotografico', obra, fecha);
+      setAuditoriaId(nuevoId);
+    } catch (error) {
+      console.log('Error creando informe fotográfico en Firestore:', error);
     }
     setEtapa('lista');
   };
@@ -143,18 +210,25 @@ export default function InformeFotograficoScreen({ navigation }) {
       ? { texto: textoManual.trim(), normativa: 'Observación manual', categoria: 'Otro', esManual: true, comentario, color: colorSeleccionado, fotos }
       : { ...riesgoSeleccionado, esManual: false, comentario, color: colorSeleccionado, fotos };
 
+    let nuevosHallazgos;
     if (editandoId) {
-      setHallazgos(hallazgos.map((h) => (h.id === editandoId ? { ...h, ...datosHallazgo } : h)));
+      nuevosHallazgos = hallazgos.map((h) => (h.id === editandoId ? { ...h, ...datosHallazgo } : h));
     } else {
-      setHallazgos([...hallazgos, { id: Date.now().toString(), ...datosHallazgo }]);
+      nuevosHallazgos = [...hallazgos, { id: Date.now().toString(), ...datosHallazgo }];
     }
+    setHallazgos(nuevosHallazgos);
+    programarGuardado(nuevosHallazgos);
     setModalVisible(false);
   };
 
   const borrarHallazgo = (id) => {
     Alert.alert('Confirmar', '¿Borrar este hallazgo?', [
       { text: 'Cancelar', style: 'cancel' },
-      { text: 'Borrar', style: 'destructive', onPress: () => setHallazgos(hallazgos.filter((h) => h.id !== id)) },
+      { text: 'Borrar', style: 'destructive', onPress: () => {
+          const nuevosHallazgos = hallazgos.filter((h) => h.id !== id);
+          setHallazgos(nuevosHallazgos);
+          programarGuardado(nuevosHallazgos);
+        } },
     ]);
   };
 
@@ -179,11 +253,11 @@ export default function InformeFotograficoScreen({ navigation }) {
       fotosBase64.forEach((base64, index) => {
         const esLaPrimera = index === 0;
         filasHtml.push(`
-          <tr style="border-bottom:1px solid #ddd;">
-            <td style="width:25%; padding:10px; background:${COLORES[h.color].hex}33; vertical-align:top;">
-              <strong>${COLORES[h.color].nombre}</strong>
+          <tr style="border-bottom:1px solid #e0e0e0;">
+            <td style="width:25%; padding:14px; background:${COLORES[h.color].hex}; vertical-align:top;">
+              <strong style="color:#ffffff;">${COLORES[h.color].nombre}</strong>
             </td>
-            <td style="width:35%; padding:10px; vertical-align:top; font-size:12px;">
+            <td style="width:35%; padding:14px; vertical-align:top; font-size:12px;">
               ${esLaPrimera ? `
                 <strong>${h.texto}</strong>
                 ${h.comentario ? `<p style="margin-top:6px;">${h.comentario}</p>` : ''}
@@ -191,8 +265,8 @@ export default function InformeFotograficoScreen({ navigation }) {
                 <p style="color:#7a99b8; font-size:11px; margin-top:6px;">Riesgo asociado: ${h.categoria}</p>
               ` : `<p style="color:#7a99b8; font-style:italic;">(continuación del hallazgo anterior)</p>`}
             </td>
-            <td style="width:40%; padding:10px; text-align:center;">
-              <img src="data:image/jpeg;base64,${base64}" style="max-width:100%; max-height:220px; border-radius:6px;" />
+            <td style="width:40%; padding:14px; text-align:center;">
+              <img src="data:image/jpeg;base64,${base64}" style="max-width:100%; max-height:220px; border-radius:8px; border:1px solid #e0e0e0;" />
               <p style="font-size:11px; color:#555; font-style:italic; margin-top:4px;">Ilustración ${numeroIlustracion}</p>
             </td>
           </tr>
@@ -209,7 +283,7 @@ export default function InformeFotograficoScreen({ navigation }) {
         <body style="font-family: Arial, sans-serif; color:#222; padding:20px;">
           <table style="width:100%; border-bottom:3px solid #1a3a5c; margin-bottom:16px;">
             <tr>
-              <td style="font-size:22px; font-weight:bold; color:#1a3a5c;">AppHyS</td>
+              <td style="width:180px;"><img src="data:image/png;base64,${LOGO_TOSUD_BASE64}" style="max-width:160px; max-height:60px;" /></td>
               <td style="text-align:right; font-size:14px; color:#1a3a5c;">
                 AUDITORÍA FOTOGRÁFICA DE OBRA<br/>
                 Informe complementario de visita técnica
@@ -224,8 +298,17 @@ export default function InformeFotograficoScreen({ navigation }) {
             </tr>
           </table>
 
-          <table style="width:100%; border-collapse:collapse;">
+          <table style="width:100%; border-collapse:collapse; border:1px solid #e0e0e0; border-radius:8px;">
             ${filas}
+          </table>
+
+          <table style="width:100%; margin-top:24px; border-top:2px solid #1a3a5c; padding-top:10px; font-size:11px;">
+            <tr>
+              <td style="font-weight:bold; padding-right:10px;">REFERENCIAS:</td>
+              <td><span style="display:inline-block; width:12px; height:12px; background:#00C853; margin-right:4px;"></span> Condición segura</td>
+              <td><span style="display:inline-block; width:12px; height:12px; background:#FF7A00; margin-right:4px;"></span> Condición insegura - reiterada</td>
+              <td><span style="display:inline-block; width:12px; height:12px; background:#E30613; margin-right:4px;"></span> Condición grave</td>
+            </tr>
           </table>
         </body>
       </html>
@@ -246,6 +329,14 @@ export default function InformeFotograficoScreen({ navigation }) {
     setGenerandoPdf(true);
     try {
       const uri = await generarPdf();
+      if (auditoriaId) {
+        await marcarFotograficoCompleto(auditoriaId, hallazgos.length);
+        try {
+          await subirPdfYGuardarUrl(auditoriaId, 'fotografico', uri);
+        } catch (error) {
+          console.log('Error subiendo PDF a Storage:', error);
+        }
+      }
       await visita.registrarModuloCompletado('InformeFotografico', uri, `${hallazgos.length} hallazgo(s)`);
       navigation.navigate('Dashboard');
     } catch (error) {
@@ -276,6 +367,14 @@ export default function InformeFotograficoScreen({ navigation }) {
         body: `Se adjunta el informe fotográfico de obra correspondiente a ${obra}, fecha ${fecha}.\n\nCantidad de hallazgos: ${hallazgos.length}`,
         attachments: [uri],
       });
+      if (auditoriaId) {
+        await marcarFotograficoCompleto(auditoriaId, hallazgos.length);
+        try {
+          await subirPdfYGuardarUrl(auditoriaId, 'fotografico', uri);
+        } catch (error) {
+          console.log('Error subiendo PDF a Storage:', error);
+        }
+      }
       await visita.registrarModuloCompletado('InformeFotografico', uri, `${hallazgos.length} hallazgo(s)`);
     } catch (error) {
       Alert.alert('Error al enviar', String(error.message || error));
@@ -283,6 +382,14 @@ export default function InformeFotograficoScreen({ navigation }) {
       setGenerandoPdf(false);
     }
   };
+
+  if (cargandoInicio) {
+    return (
+      <View style={[styles.containerModulo, { justifyContent: 'center' }]}>
+        <ActivityIndicator color="#fff" size="large" />
+      </View>
+    );
+  }
 
   // -------- ETAPA 1: datos de obra --------
   if (etapa === 'datos') {
@@ -530,7 +637,7 @@ const styles = StyleSheet.create({
 
   itemHallazgo: {
     flexDirection: 'row', backgroundColor: '#ffffff14', borderRadius: 10,
-    padding: 10, marginBottom: 10, borderLeftWidth: 4, alignItems: 'center'
+    padding: 10, marginBottom: 10, borderLeftWidth: 5, alignItems: 'center'
   },
   miniatura: { width: 54, height: 54, borderRadius: 8, backgroundColor: '#00000033' },
   badgeFotos: { position: 'absolute', bottom: -4, right: -4, backgroundColor: '#1a3a5c', borderRadius: 10, paddingHorizontal: 6, paddingVertical: 2, borderWidth: 1, borderColor: '#fff' },
