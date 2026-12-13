@@ -7,6 +7,17 @@ import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'fire
 import { doc, setDoc, getDoc } from 'firebase/firestore';
 import { auth, db } from '../config/firebase';
 
+// Permite entrar con un "usuario" (por ejemplo un DNI) en vez de un email.
+// Si lo que se escribe no tiene @, se le agrega este dominio por detrás.
+// Ejemplo: 35845074  ->  35845074@audithys.firebaseapp.com
+const DOMINIO_USUARIOS = 'audithys.firebaseapp.com';
+
+function aEmailDeLogin(texto) {
+  const limpio = (texto || '').trim().toLowerCase();
+  if (!limpio) return '';
+  return limpio.includes('@') ? limpio : `${limpio}@${DOMINIO_USUARIOS}`;
+}
+
 export default function LoginScreen({ navigation }) {
   const [nombre, setNombre] = useState('');
   const [email, setEmail] = useState('');
@@ -21,7 +32,7 @@ export default function LoginScreen({ navigation }) {
     }
     setLoading(true);
     try {
-      const credenciales = await signInWithEmailAndPassword(auth, email, password);
+      const credenciales = await signInWithEmailAndPassword(auth, aEmailDeLogin(email), password);
       const uid = credenciales.user.uid;
 
       // Leer rol desde Firestore
@@ -117,7 +128,7 @@ export default function LoginScreen({ navigation }) {
         <Text style={styles.label}>Correo electrónico</Text>
         <TextInput
           style={styles.input}
-          placeholder="tu@correo.com"
+          placeholder={modo === 'login' ? 'Email o usuario' : 'tu@correo.com'}
           placeholderTextColor="#aaa"
           value={email}
           onChangeText={setEmail}
