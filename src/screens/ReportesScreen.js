@@ -1,10 +1,12 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   View, Text, TouchableOpacity, StyleSheet, ScrollView,
   ActivityIndicator, Alert, TextInput,
 } from 'react-native';
 import { collection, getDocs, doc, getDoc } from 'firebase/firestore';
-import { db } from '../config/firebase';
+import { auth, db } from '../config/firebase';
+import { analizarFalencias } from '../utils/analisisFalencias';
+import { descargarInformePdf } from '../utils/informePdf';
 
 // ============================================================
 // CONFIGURACIÓN
@@ -103,6 +105,11 @@ export default function ReportesScreen() {
   const [hastaTxt, setHastaTxt] = useState('');
   const [filtroTipo, setFiltroTipo] = useState('todos');
   const [filtroUsuario, setFiltroUsuario] = useState('todos');
+
+  // Oferta de descarga: aparece cada vez que se cambia lo que se quiere ver
+  const [ofrecerPdf, setOfrecerPdf] = useState(false);
+  const [generandoPdf, setGenerandoPdf] = useState(false);
+  const primeraVez = useRef(true);
 
   useEffect(() => {
     cargar();
@@ -272,6 +279,59 @@ export default function ReportesScreen() {
     };
   }, [filtradas]);
 
+  // PASO D: falencias más frecuentes
+  const falencias = useMemo(() => analizarFalencias(filtradas, 10), [filtradas]);
+
+  // Cada vez que cambia la selección, ofrecer descargar el informe
+  useEffect(() => {
+    if (primeraVez.current) {
+      primeraVez.current = false;
+      return;
+    }
+    setOfrecerPdf(true);
+  }, [periodo, mesActual, desdeTxt, hastaTxt, filtroTipo, filtroUsuario]);
+
+  const descargarPdf = async () => {
+    setGenerandoPdf(true);
+    try {
+      const nombreTipo = filtroTipo === 'todos' ? 'Todos' : TIPOS[filtroTipo].corto;
+      const nombreAuditor = filtroUsuario === 'todos' ? 'Todos' : (nombres[filtroUsuario] || '-');
+      const detalle = filtradas.map((a) => ({
+        ...a,
+        fechaTexto: formatearFecha(a.fechaVisita),
+        resultado: a.tipo === 'fotografico'
+          ? `${(Array.isArray(a.hallazgos) ? a.hallazgos.length : 0) || a.cantidadHallazgos || 0} hallazgos`
+          : typeof a.puntaje === 'number' ? `${a.puntaje}/100` : '-',
+      }));
+      await descargarInformePdf(
+        {
+          periodo: textoPeriodo(),
+          filtros: { tipo: nombreTipo, auditor: nombreAuditor },
+          emitidoPor: auth.currentUser?.email || '',
+          totales: { total: filtradas.length },
+          resumen: {
+            ...resumen,
+            meses: resumen.meses.map((m) => ({ ...m, nombre: nombreMes(m.clave) })),
+          },
+          falencias,
+          auditorias: detalle,
+          nombres,
+          excluidas: { sinTerminar: limpieza.sinTerminar, repetidas: limpieza.repetidas },
+          TIPOS,
+          COLORES_HALLAZGO,
+          COLORES_HALLAZGO_ORDEN: ['rojo', 'naranja', 'amarillo', 'verde'],
+        },
+        `Informe HyS - ${textoPeriodo()}`
+      );
+      setOfrecerPdf(false);
+    } catch (error) {
+      console.log('Error generando PDF:', error);
+      Alert.alert('Error', 'No se pudo generar el PDF: ' + (error.message || error));
+    } finally {
+      setGenerandoPdf(false);
+    }
+  };
+
   const cambiarMes = (delta) => {
     setMesActual(new Date(mesActual.getFullYear(), mesActual.getMonth() + delta, 1));
   };
@@ -382,6 +442,32 @@ export default function ReportesScreen() {
         <Text style={styles.btnRecargarTxt}>🔄 Recargar datos</Text>
       </TouchableOpacity>
 
+      {ofrecerPdf && (
+        <View style={styles.oferta}>
+          <Text style={styles.ofertaTxt}>¿Querés descargar este informe en PDF?{'\n'}
+            <Text style={{ fontWeight: '700' }}>{textoPeriodo()}</Text>
+          </Text>
+          <View style={styles.ofertaBotones}>
+            <TouchableOpacity style={styles.ofertaSi} onPress={descargarPdf} disabled={generandoPdf}>
+              {generandoPdf
+                ? <ActivityIndicator color="#1a3a5c" />
+                : <Text style={styles.ofertaSiTxt}>📄 Sí, descargar</Text>}
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.ofertaNo} onPress={() => setOfrecerPdf(false)}>
+              <Text style={styles.ofertaNoTxt}>Ahora no</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
+
+      {!ofrecerPdf && (
+        <TouchableOpacity style={styles.btnPdf} onPress={descargarPdf} disabled={generandoPdf}>
+          {generandoPdf
+            ? <ActivityIndicator color="#1a3a5c" />
+            : <Text style={styles.btnPdfTxt}>📄 Descargar informe PDF</Text>}
+        </TouchableOpacity>
+      )}
+
       <View style={styles.aviso}>
         <Text style={styles.avisoTxt}>
           Solo se cuentan auditorías terminadas. Si hay dos del mismo tipo, lugar y fecha, queda la última.
@@ -441,6 +527,36 @@ export default function ReportesScreen() {
               </View>
             ))}
           </View>
+
+          {/* ---------- FALENCIAS ---------- */}
+          {(falencias.hys.top.length > 0 || falencias.s5.top.length > 0 || falencias.foto.top.length > 0) && (
+            <Text style={styles.seccion}>🔎 Falencias más frecuentes</Text>
+          )}
+          {falencias.hys.top.length > 0 && (
+            <BloqueFalencias
+              titulo={`📋 HyS (${falencias.cantidades.hys} auditorías)`}
+              datos={falencias.hys}
+              color={TIPOS.hys.color}
+              etiqueta="de las auditorías"
+              extra={`Severidad: Leve ${falencias.hys.severidad.Leve} · Media ${falencias.hys.severidad.Media} · Grave ${falencias.hys.severidad.Grave}`}
+            />
+          )}
+          {falencias.s5.top.length > 0 && (
+            <BloqueFalencias
+              titulo={`🧹 5S (${falencias.cantidades.s5} auditorías)`}
+              datos={falencias.s5}
+              color={TIPOS['5s'].color}
+              etiqueta="de las auditorías"
+            />
+          )}
+          {falencias.foto.top.length > 0 && (
+            <BloqueFalencias
+              titulo={`📷 Hallazgos fotográficos (${falencias.cantidades.foto} informes)`}
+              datos={falencias.foto}
+              color={TIPOS.fotografico.color}
+              etiqueta="de los informes"
+            />
+          )}
 
           {/* ---------- HALLAZGOS ---------- */}
           {resumen.porTipo.fotografico > 0 && (
@@ -563,6 +679,55 @@ function Chip({ activo, texto, onPress }) {
   );
 }
 
+function BloqueFalencias({ titulo, datos, color, etiqueta, extra }) {
+  const [verTodos, setVerTodos] = useState(false);
+  const lista = verTodos ? datos.top : datos.top.slice(0, 5);
+  const maxCat = Math.max(1, ...datos.categorias.map((c) => c.veces));
+  return (
+    <View style={[styles.bloque, { marginBottom: 12 }]}>
+      <Text style={styles.falTitulo}>{titulo}</Text>
+      {extra ? <Text style={styles.falExtra}>{extra}</Text> : null}
+
+      {datos.categorias.length > 0 && (
+        <>
+          <Text style={styles.falSub}>Por categoría</Text>
+          {datos.categorias.map((c) => (
+            <View key={c.nombre} style={styles.barraFila}>
+              <Text style={styles.barraLabel} numberOfLines={2}>{c.nombre}</Text>
+              <View style={styles.barraFondo}>
+                <View style={{ width: `${(c.veces / maxCat) * 100}%`, backgroundColor: color, height: '100%' }} />
+              </View>
+              <Text style={styles.barraNum}>{c.veces}</Text>
+            </View>
+          ))}
+        </>
+      )}
+
+      <Text style={styles.falSub}>Lo que más se repite</Text>
+      {lista.map((x, i) => (
+        <View key={x.id} style={styles.falItem}>
+          <Text style={[styles.falNum, { color }]}>{i + 1}</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.falTexto}>{x.texto}</Text>
+            <Text style={styles.falNorma}>
+              {x.categoria}{x.normativa ? ` · ${x.normativa}` : ''}
+            </Text>
+            <Text style={styles.falVeces}>
+              {x.veces} {x.veces === 1 ? 'vez' : 'veces'} · {x.porcentaje}% {etiqueta}
+              {x.graves ? `  ·  🔴 ${x.graves} grave(s)` : ''}
+            </Text>
+          </View>
+        </View>
+      ))}
+      {datos.top.length > 5 && (
+        <TouchableOpacity onPress={() => setVerTodos(!verTodos)}>
+          <Text style={styles.falVerMas}>{verTodos ? 'Ver menos' : `Ver los ${datos.top.length}`}</Text>
+        </TouchableOpacity>
+      )}
+    </View>
+  );
+}
+
 function Tarjeta({ numero, texto, color }) {
   return (
     <View style={[styles.tarjeta, { borderColor: color }]}>
@@ -604,6 +769,32 @@ const styles = StyleSheet.create({
   btnRecargarTxt: { color: '#B5D4F4', fontSize: 13 },
 
   aviso: { backgroundColor: '#ffffff0d', borderRadius: 8, padding: 10, marginBottom: 14 },
+
+  oferta: {
+    backgroundColor: '#F4A83622', borderColor: '#F4A836', borderWidth: 1,
+    borderRadius: 10, padding: 12, marginBottom: 12,
+  },
+  ofertaTxt: { color: '#fff', fontSize: 14, marginBottom: 10, lineHeight: 20 },
+  ofertaBotones: { flexDirection: 'row', gap: 10 },
+  ofertaSi: { flex: 1, backgroundColor: '#F4A836', borderRadius: 8, paddingVertical: 10, alignItems: 'center' },
+  ofertaSiTxt: { color: '#1a3a5c', fontWeight: '700', fontSize: 14 },
+  ofertaNo: { flex: 1, borderRadius: 8, paddingVertical: 10, alignItems: 'center', borderWidth: 1, borderColor: '#ffffff44' },
+  ofertaNoTxt: { color: '#B5D4F4', fontSize: 14 },
+  btnPdf: {
+    borderRadius: 10, paddingVertical: 12, alignItems: 'center', marginBottom: 12,
+    borderWidth: 1, borderColor: '#F4A836',
+  },
+  btnPdfTxt: { color: '#F4A836', fontSize: 15, fontWeight: '700' },
+
+  falTitulo: { color: '#fff', fontSize: 15, fontWeight: '700', marginBottom: 4 },
+  falExtra: { color: '#F4A836', fontSize: 12, marginBottom: 6 },
+  falSub: { color: '#7a99b8', fontSize: 11, textTransform: 'uppercase', marginTop: 8, marginBottom: 6, fontWeight: '700' },
+  falItem: { flexDirection: 'row', gap: 10, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#ffffff10' },
+  falNum: { fontSize: 16, fontWeight: '800', width: 22, textAlign: 'center' },
+  falTexto: { color: '#fff', fontSize: 13, lineHeight: 18 },
+  falNorma: { color: '#7a99b8', fontSize: 11, marginTop: 2 },
+  falVeces: { color: '#F4A836', fontSize: 12, fontWeight: '700', marginTop: 3 },
+  falVerMas: { color: '#B5D4F4', fontSize: 13, textAlign: 'center', marginTop: 8, textDecorationLine: 'underline' },
   avisoTxt: { color: '#7a99b8', fontSize: 11, lineHeight: 16 },
 
   cardsRow: { flexDirection: 'row', gap: 8, marginBottom: 8 },
