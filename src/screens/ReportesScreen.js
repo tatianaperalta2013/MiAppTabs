@@ -81,6 +81,15 @@ function promedio(lista) {
   return Math.round(lista.reduce((a, b) => a + b, 0) / lista.length);
 }
 
+// "tatiana peralta" -> "Tatiana Peralta"
+function nombrePropio(texto) {
+  return String(texto || '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .replace(/(^|\s)\S/g, (l) => l.toUpperCase());
+}
+
 function colorPuntaje(p) {
   if (p == null) return '#7a99b8';
   if (p < 50) return '#E30613';
@@ -131,7 +140,7 @@ export default function ReportesScreen() {
           try {
             const u = await getDoc(doc(db, 'usuarios', uid));
             if (u.exists()) {
-              n[uid] = u.data().nombre || u.data().email || uid;
+              n[uid] = nombrePropio(u.data().nombre) || u.data().email || uid;
               e[uid] = (u.data().email || '').toLowerCase();
             } else {
               n[uid] = uid.substring(0, 8);
@@ -186,10 +195,13 @@ export default function ReportesScreen() {
     return { validas, sinTerminar, repetidas: completas - validas.length };
   }, [todas, emails]);
 
-  // usuarios que aparecen en los datos válidos (para el filtro)
+  // Nombre del auditor. Si una persona tiene dos cuentas con el mismo nombre, se cuentan juntas.
+  const auditorDe = (uid) => nombres[uid] || (uid ? uid.substring(0, 8) : '-');
+
+  // auditores que aparecen en los datos válidos (para el filtro)
   const usuariosDisponibles = useMemo(
-    () => [...new Set(limpieza.validas.map((a) => a.userId))],
-    [limpieza]
+    () => [...new Set(limpieza.validas.map((a) => auditorDe(a.userId)))].sort(),
+    [limpieza, nombres]
   );
 
   // PASO B: filtros que elige el usuario
@@ -207,13 +219,13 @@ export default function ReportesScreen() {
     return limpieza.validas
       .filter((a) => {
         if (filtroTipo !== 'todos' && a.tipo !== filtroTipo) return false;
-        if (filtroUsuario !== 'todos' && a.userId !== filtroUsuario) return false;
+        if (filtroUsuario !== 'todos' && auditorDe(a.userId) !== filtroUsuario) return false;
         if (desde && a.fechaVisita < desde) return false;
         if (hasta && a.fechaVisita > hasta) return false;
         return true;
       })
       .sort((x, y) => y.fechaVisita - x.fechaVisita || y.momento - x.momento);
-  }, [limpieza, periodo, mesActual, desdeTxt, hastaTxt, filtroTipo, filtroUsuario]);
+  }, [limpieza, periodo, mesActual, desdeTxt, hastaTxt, filtroTipo, filtroUsuario, nombres]);
 
   // PASO C: cálculos para el dashboard
   const resumen = useMemo(() => {
@@ -238,7 +250,8 @@ export default function ReportesScreen() {
       if (!porObra[ko]) porObra[ko] = { obra: a.obra || 'Sin dirección', cantidad: 0, hys: [], h351: [], s5: [], hallazgos: 0 };
       porObra[ko].cantidad++;
 
-      porUsuario[a.userId] = (porUsuario[a.userId] || 0) + 1;
+      const aud = auditorDe(a.userId);
+      porUsuario[aud] = (porUsuario[aud] || 0) + 1;
 
       if (a.tipo === 'hys351' && typeof a.puntaje === 'number') {
         puntaje351.push(a.puntaje);
@@ -284,7 +297,7 @@ export default function ReportesScreen() {
       obras,
       porUsuario,
     };
-  }, [filtradas]);
+  }, [filtradas, nombres]);
 
   // PASO D: falencias más frecuentes
   const falencias = useMemo(() => analizarFalencias(filtradas, 10), [filtradas]);
@@ -302,7 +315,7 @@ export default function ReportesScreen() {
     setGenerandoPdf(true);
     try {
       const nombreTipo = filtroTipo === 'todos' ? 'Todos' : TIPOS[filtroTipo].corto;
-      const nombreAuditor = filtroUsuario === 'todos' ? 'Todos' : (nombres[filtroUsuario] || '-');
+      const nombreAuditor = filtroUsuario === 'todos' ? 'Todos' : filtroUsuario;
       const detalle = filtradas.map((a) => ({
         ...a,
         fechaTexto: formatearFecha(a.fechaVisita),
@@ -433,12 +446,12 @@ export default function ReportesScreen() {
           <Text style={styles.filtroTitulo}>Auditor</Text>
           <View style={styles.filtrosRow}>
             <Chip activo={filtroUsuario === 'todos'} texto="Todos" onPress={() => setFiltroUsuario('todos')} />
-            {usuariosDisponibles.map((uid) => (
+            {usuariosDisponibles.map((nombre) => (
               <Chip
-                key={uid}
-                activo={filtroUsuario === uid}
-                texto={`👤 ${nombres[uid] || uid.substring(0, 8)}`}
-                onPress={() => setFiltroUsuario(uid)}
+                key={nombre}
+                activo={filtroUsuario === nombre}
+                texto={`👤 ${nombre}`}
+                onPress={() => setFiltroUsuario(nombre)}
               />
             ))}
           </View>
@@ -612,9 +625,9 @@ export default function ReportesScreen() {
             <>
               <Text style={styles.seccion}>Por auditor</Text>
               <View style={styles.bloque}>
-                {Object.entries(resumen.porUsuario).map(([uid, cant]) => (
-                  <View key={uid} style={styles.filaSimple}>
-                    <Text style={styles.celdaTexto}>👤 {nombres[uid] || uid.substring(0, 8)}</Text>
+                {Object.entries(resumen.porUsuario).map(([nombre, cant]) => (
+                  <View key={nombre} style={styles.filaSimple}>
+                    <Text style={styles.celdaTexto}>👤 {nombre}</Text>
                     <Text style={styles.celdaNum}>{cant}</Text>
                   </View>
                 ))}

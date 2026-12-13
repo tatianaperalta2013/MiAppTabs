@@ -161,7 +161,7 @@ export function armarHtmlInforme(d) {
   <h2>Por auditor</h2>
   <table>
     <tr><th>Auditor</th><th style="width:20%">Auditorías</th></tr>
-    ${Object.entries(resumen.porUsuario).map(([uid, n]) => `<tr><td>${esc(nombres[uid] || uid)}</td><td class="num">${n}</td></tr>`).join('')}
+    ${Object.entries(resumen.porUsuario).map(([nombre, n]) => `<tr><td>${esc(nombre)}</td><td class="num">${n}</td></tr>`).join('')}
   </table>` : ''}
 
   ${resumen.obras.length ? `
