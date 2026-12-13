@@ -64,11 +64,34 @@ export default function Auditoria5SScreen({ navigation }) {
     }
   };
 
+  // Mezcla el estado guardado con la estructura ACTUAL de checklist5S.
+  // Evita que queden ids "fantasma" (de una versión vieja del checklist)
+  // colgando en el estado y contaminando el cálculo del puntaje.
+  const mezclarConChecklistActual = (estadoGuardado) => {
+    const base = {};
+    checklist5S.forEach((cat) => {
+      cat.subsecciones.forEach((sub) => {
+        sub.items.forEach((item) => {
+          base[item.id] = true;
+        });
+      });
+    });
+    if (!estadoGuardado) return base;
+    const mezclado = { ...base };
+    Object.keys(estadoGuardado).forEach((id) => {
+      if (id in base) {
+        // solo copiamos ids que existen en el checklist actual
+        mezclado[id] = estadoGuardado[id];
+      }
+    });
+    return mezclado;
+  };
+
   const continuarAuditoria = (encontrada) => {
     setAuditoriaId(encontrada.id);
     setObra(encontrada.obra);
     setFecha(encontrada.fecha);
-    setEstadoItems(encontrada.estadoItems || {});
+    setEstadoItems(mezclarConChecklistActual(encontrada.estadoItems));
     visita.iniciarVisita(encontrada.obra, encontrada.fecha);
     setEtapa('checklist');
     setCargandoInicio(false);
@@ -78,8 +101,18 @@ export default function Auditoria5SScreen({ navigation }) {
   const [estadoItems, setEstadoItems] = useState({});
   const [generandoPdf, setGenerandoPdf] = useState(false);
 
+  // Puntaje = 100 - 3 pts por cada "No", trabajando solo sobre lo que existe hoy en checklist5S.
+  // Antes esto recorría Object.values(items) crudo, lo que permitía que ids viejos/fantasma
+  // (de una versión anterior del checklist) restaran puntos sin aparecer como desvío visible.
   const calcularPuntaje = (items) => {
-    const totalNoCumple = Object.values(items).filter((v) => v === false).length;
+    let totalNoCumple = 0;
+    checklist5S.forEach((cat) => {
+      cat.subsecciones.forEach((sub) => {
+        sub.items.forEach((item) => {
+          if (items[item.id] === false) totalNoCumple++;
+        });
+      });
+    });
     return Math.max(0, 100 - totalNoCumple * 3);
   };
 
@@ -123,14 +156,7 @@ export default function Auditoria5SScreen({ navigation }) {
   };
 
   const arrancarChecklistNuevo = async () => {
-    const inicial = {};
-    checklist5S.forEach((cat) => {
-      cat.subsecciones.forEach((sub) => {
-        sub.items.forEach((item) => {
-          inicial[item.id] = true;
-        });
-      });
-    });
+    const inicial = mezclarConChecklistActual(null);
     setEstadoItems(inicial);
 
     try {
@@ -144,12 +170,13 @@ export default function Auditoria5SScreen({ navigation }) {
   };
 
   const arrancarChecklistDesdeAnterior = async (anterior) => {
-    setEstadoItems(anterior.estadoItems || {});
+    const mezclado = mezclarConChecklistActual(anterior.estadoItems);
+    setEstadoItems(mezclado);
 
     try {
       const nuevoId = await crearAuditoriaEnProgreso('5s', obra, fecha);
       setAuditoriaId(nuevoId);
-      await actualizarProgreso5S(nuevoId, anterior.estadoItems || {}, anterior.puntaje || 100);
+      await actualizarProgreso5S(nuevoId, mezclado, calcularPuntaje(mezclado));
     } catch (error) {
       console.log('Error creando auditoría 5S desde anterior:', error);
     }
@@ -191,7 +218,7 @@ export default function Auditoria5SScreen({ navigation }) {
     (acc, c) => acc + c.subsecciones.reduce((a, s) => a + s.items.length, 0), 0
   );
   const totalNoCumple = observaciones.length;
-  const puntaje = Math.max(0, 100 - totalNoCumple * 3);
+  const puntaje = calcularPuntaje(estadoItems);
 
   const nivelCumplimiento = () => {
     if (puntaje < 50) return { texto: 'Bajo cumplimiento', color: '#E30613' };

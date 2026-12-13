@@ -27,9 +27,19 @@ checklistHyS.forEach((cat) => {
   });
 });
 
+// Observación positiva prearmada, buscable por "orden", "limpieza", "señalización", "epp", etc.
+bancoDeRiesgos.push({
+  id: 'obs-orden-limpieza-epp',
+  texto: 'Se observa un adecuado nivel de orden y limpieza en obra en general. Se destacan los caminos de circulación y la señalización de obra. Asimismo, se observa el uso adecuado de los EPP por parte del personal.',
+  normativa: 'Observación general',
+  categoria: 'Orden y limpieza',
+});
+
+// Orden de gravedad: Segura (verde) -> Condición insegura (amarillo intenso) -> Condición insegura reiterada (naranja) -> Grave (rojo)
 const COLORES = {
   verde: { nombre: 'Condición segura', hex: '#00C853' },
-  amarillo: { nombre: 'Condición insegura - reiterada', hex: '#FF7A00' },
+  amarillo: { nombre: 'Condición insegura', hex: '#FFD600' },
+  naranja: { nombre: 'Condición insegura - reiterada', hex: '#FF7A00' },
   rojo: { nombre: 'Condición grave', hex: '#E30613' },
 };
 
@@ -109,7 +119,7 @@ export default function InformeFotograficoScreen({ navigation }) {
   const [esManual, setEsManual] = useState(false);
   const [textoManual, setTextoManual] = useState('');
   const [comentario, setComentario] = useState('');
-  const [colorSeleccionado, setColorSeleccionado] = useState('amarillo');
+  const [colorSeleccionado, setColorSeleccionado] = useState('naranja');
   const [fotos, setFotos] = useState([]); // array de URIs
 
   const iniciarInforme = async () => {
@@ -135,7 +145,7 @@ export default function InformeFotograficoScreen({ navigation }) {
     setEsManual(false);
     setTextoManual('');
     setComentario('');
-    setColorSeleccionado('amarillo');
+    setColorSeleccionado('naranja');
     setFotos([]);
   };
 
@@ -232,7 +242,7 @@ export default function InformeFotograficoScreen({ navigation }) {
     ]);
   };
 
-  // Buscador directo: filtra los 252 ítems por palabra, sin pasar por categorías
+  // Buscador directo: filtra los ítems (checklist + observaciones prearmadas) por palabra
   const riesgosFiltrados = busqueda.trim().length > 0
     ? bancoDeRiesgos.filter((r) => r.texto.toLowerCase().includes(busqueda.toLowerCase())).slice(0, 25)
     : [];
@@ -255,7 +265,7 @@ export default function InformeFotograficoScreen({ navigation }) {
         filasHtml.push(`
           <tr style="border-bottom:1px solid #e0e0e0;">
             <td style="width:25%; padding:14px; background:${COLORES[h.color].hex}; vertical-align:top;">
-              <strong style="color:#ffffff;">${COLORES[h.color].nombre}</strong>
+              <strong style="color:#1a3a5c;">${COLORES[h.color].nombre}</strong>
             </td>
             <td style="width:35%; padding:14px; vertical-align:top; font-size:12px;">
               ${esLaPrimera ? `
@@ -266,7 +276,7 @@ export default function InformeFotograficoScreen({ navigation }) {
               ` : `<p style="color:#7a99b8; font-style:italic;">(continuación del hallazgo anterior)</p>`}
             </td>
             <td style="width:40%; padding:14px; text-align:center;">
-              <img src="data:image/jpeg;base64,${base64}" style="max-width:100%; max-height:220px; border-radius:8px; border:1px solid #e0e0e0;" />
+              <img src="data:image/jpeg;base64,${base64}" style="max-width:100%; max-height:440px; border-radius:8px; border:1px solid #e0e0e0;" />
               <p style="font-size:11px; color:#555; font-style:italic; margin-top:4px;">Ilustración ${numeroIlustracion}</p>
             </td>
           </tr>
@@ -306,6 +316,7 @@ export default function InformeFotograficoScreen({ navigation }) {
             <tr>
               <td style="font-weight:bold; padding-right:10px;">REFERENCIAS:</td>
               <td><span style="display:inline-block; width:12px; height:12px; background:#00C853; margin-right:4px;"></span> Condición segura</td>
+              <td><span style="display:inline-block; width:12px; height:12px; background:#FFD600; margin-right:4px;"></span> Condición insegura</td>
               <td><span style="display:inline-block; width:12px; height:12px; background:#FF7A00; margin-right:4px;"></span> Condición insegura - reiterada</td>
               <td><span style="display:inline-block; width:12px; height:12px; background:#E30613; margin-right:4px;"></span> Condición grave</td>
             </tr>
@@ -587,7 +598,7 @@ export default function InformeFotograficoScreen({ navigation }) {
             />
 
             <Text style={styles.label}>4. Nivel de gravedad</Text>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
+            <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
               {Object.keys(COLORES).map((key) => (
                 <TouchableOpacity
                   key={key}
@@ -599,7 +610,7 @@ export default function InformeFotograficoScreen({ navigation }) {
                   onPress={() => setColorSeleccionado(key)}
                 >
                   <Text style={styles.botonColorTexto}>
-                    {key === 'verde' ? 'Segura' : key === 'amarillo' ? 'Reiterada' : 'Grave'}
+                    {COLORES[key].nombre}
                   </Text>
                 </TouchableOpacity>
               ))}
@@ -675,7 +686,7 @@ const styles = StyleSheet.create({
   btnSecundario: { backgroundColor: '#ffffff18', borderRadius: 10, padding: 12, alignItems: 'center', borderWidth: 1, borderColor: '#ffffff33' },
   btnSecundarioTxt: { color: '#fff', fontWeight: '600', fontSize: 14 },
 
-  botonColor: { flex: 1, borderRadius: 8, padding: 12, alignItems: 'center', opacity: 0.5 },
+  botonColor: { minWidth: '47%', flexGrow: 1, borderRadius: 8, paddingVertical: 12, paddingHorizontal: 6, alignItems: 'center', opacity: 0.5 },
   botonColorActivo: { opacity: 1, borderWidth: 2, borderColor: '#fff' },
-  botonColorTexto: { color: '#1a3a5c', fontWeight: '700', fontSize: 12 },
+  botonColorTexto: { color: '#1a3a5c', fontWeight: '700', fontSize: 11, textAlign: 'center' },
 });

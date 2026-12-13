@@ -64,11 +64,32 @@ export default function AuditoriaHySScreen({ navigation }) {
     }
   };
 
+  // Mezcla el checklist guardado con la estructura ACTUAL de checklistHyS.
+  // Esto evita que queden ids "fantasma" (de una versión vieja del checklist)
+  // colgando en el estado, y asegura que todo ítem nuevo arranque en cumple:true.
+  const mezclarConChecklistActual = (checklistGuardado) => {
+    const base = {};
+    checklistHyS.forEach((cat) => {
+      cat.items.forEach((item) => {
+        base[item.id] = { cumple: true, descuento: 0 };
+      });
+    });
+    if (!checklistGuardado) return base;
+    const mezclado = { ...base };
+    Object.keys(checklistGuardado).forEach((id) => {
+      if (base[id]) {
+        // solo copiamos ids que existen en el checklist actual
+        mezclado[id] = checklistGuardado[id];
+      }
+    });
+    return mezclado;
+  };
+
   const continuarAuditoria = (encontrada) => {
     setAuditoriaId(encontrada.id);
     setObra(encontrada.obra);
     setFecha(encontrada.fecha);
-    setEstadoItems(encontrada.checklist || {});
+    setEstadoItems(mezclarConChecklistActual(encontrada.checklist));
     visita.iniciarVisita(encontrada.obra, encontrada.fecha);
     setEtapa('checklist');
     setCargandoInicio(false);
@@ -113,12 +134,7 @@ export default function AuditoriaHySScreen({ navigation }) {
   };
 
   const arrancarChecklistNuevo = async () => {
-    const inicial = {};
-    checklistHyS.forEach((cat) => {
-      cat.items.forEach((item) => {
-        inicial[item.id] = { cumple: true, descuento: 0 };
-      });
-    });
+    const inicial = mezclarConChecklistActual(null);
     setEstadoItems(inicial);
 
     try {
@@ -132,12 +148,13 @@ export default function AuditoriaHySScreen({ navigation }) {
   };
 
   const arrancarChecklistDesdeAnterior = async (anterior) => {
-    setEstadoItems(anterior.checklist || {});
+    const mezclado = mezclarConChecklistActual(anterior.checklist);
+    setEstadoItems(mezclado);
 
     try {
       const nuevoId = await crearAuditoriaEnProgreso('hys', obra, fecha);
       setAuditoriaId(nuevoId);
-      await actualizarProgresoAuditoria(nuevoId, anterior.checklist || {}, anterior.puntaje || 100);
+      await actualizarProgresoAuditoria(nuevoId, mezclado, calcularPuntaje(mezclado));
     } catch (error) {
       console.log('Error creando auditoría desde anterior:', error);
     }
@@ -158,10 +175,10 @@ export default function AuditoriaHySScreen({ navigation }) {
 
   const toggleItem = (id) => {
     setEstadoItems((prev) => {
-      const actual = prev[id];
+      const actual = prev[id] || { cumple: true, descuento: 0 };
       let nuevo;
       if (actual.cumple) {
-        nuevo = { ...prev, [id]: { cumple: false, descuento: null } };
+        nuevo = { ...prev, [id]: { cumple: false, descuento: -2 } };
       } else {
         nuevo = { ...prev, [id]: { cumple: true, descuento: 0 } };
       }
@@ -192,18 +209,21 @@ export default function AuditoriaHySScreen({ navigation }) {
     });
   };
 
-  // Puntaje = % de cumplimiento (Sí / (Sí + No)) excluyendo los N/A, igual que la planilla original
+  // Puntaje = 100 - suma de los puntos descontados por severidad (leve -2 / media -6 / grave -10).
+  // Los N/A quedan totalmente afuera (no suman ni restan). No es un % de Sí/No: es una resta
+  // directa desde 100, así un desvío grave pesa lo que realmente pesa.
   const calcularPuntaje = (items) => {
-    let si = 0;
-    let no = 0;
-    Object.values(items).forEach((it) => {
-      if (it.na) return;
-      if (it.cumple === true) si++;
-      if (it.cumple === false) no++;
+    let sumaDescuentos = 0;
+    checklistHyS.forEach((cat) => {
+      cat.items.forEach((item) => {
+        const it = items[item.id];
+        if (!it || it.na) return;
+        if (it.cumple === false) {
+          sumaDescuentos += Math.abs(it.descuento || 2); // si por algún motivo no tiene severidad, cuenta como leve
+        }
+      });
     });
-    const total = si + no;
-    if (total === 0) return 100;
-    return Math.round((si / total) * 100);
+    return Math.max(0, 100 - sumaDescuentos);
   };
 
   const nivelCumplimiento = (pct) => {
@@ -590,7 +610,13 @@ export default function AuditoriaHySScreen({ navigation }) {
 
         <TouchableOpacity
           style={[styles.btnModulo, { marginTop: 10, marginBottom: 40 }]}
-          onPress={() => setEtapa('datos')}
+          onPress={() => {
+            setEtapa('datos');
+            setObra('');
+            setFecha(formatearFechaHoy());
+            setAuditoriaId(null);
+            setEstadoItems({});
+          }}
         >
           <Text style={styles.btnTxt}>Nueva auditoría</Text>
         </TouchableOpacity>

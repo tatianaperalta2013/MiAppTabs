@@ -6,14 +6,19 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "newArchEnabled": true,
+    "newArchEnabled": false,
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
       "backgroundColor": "#ffffff"
     },
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "AppHyS necesita acceder a la cámara para sacar fotos de los hallazgos en el Informe Fotográfico de obra.",
+        "NSPhotoLibraryUsageDescription": "AppHyS necesita acceder a tus fotos para adjuntar imágenes existentes al Informe Fotográfico de obra.",
+        "NSPhotoLibraryAddUsageDescription": "AppHyS necesita guardar las fotos tomadas en tu galería."
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -21,18 +26,41 @@
         "backgroundColor": "#ffffff"
       },
       "edgeToEdgeEnabled": true,
-      "package": "com.tati2010.App_HyS"
+      "package": "com.tati2010.App_HyS",
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.CAMERA",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-mail-composer"
+      "expo-mail-composer",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "AppHyS necesita acceder a tus fotos para adjuntar imágenes existentes al Informe Fotográfico de obra.",
+          "cameraPermission": "AppHyS necesita acceder a la cámara para sacar fotos de los hallazgos en el Informe Fotográfico de obra."
+        }
+      ]
     ],
     "extra": {
       "eas": {
         "projectId": "047e85f0-8d0c-4b84-bcbb-7f25fca3b916"
       }
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/047e85f0-8d0c-4b84-bcbb-7f25fca3b916"
     }
   }
 }
