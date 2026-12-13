@@ -28,7 +28,8 @@ export default function LoginScreen({ navigation }) {
       const snap = await getDoc(doc(db, 'usuarios', uid));
       const rol = snap.exists() ? snap.data().rol : 'usuario';
 
-      if (rol === 'admin') {
+      // 'admin' y 'premium' entran al Panel Admin (con acceso a Reportes)
+      if (rol === 'admin' || rol === 'premium') {
         navigation.replace('AdminDashboard');
       } else {
         navigation.replace('Dashboard');

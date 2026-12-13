@@ -14,6 +14,7 @@ import Auditoria5SScreen from './src/screens/Auditoria5SScreen';
 import InformeFotograficoScreen from './src/screens/InformeFotograficoScreen';
 import PerfilScreen from './src/screens/PerfilScreen';
 import CompletarPerfilScreen from './src/screens/CompletarPerfilScreen';
+import ReportesScreen from './src/screens/ReportesScreen';
 
 export type RootStackParamList = {
   Login: undefined;
@@ -26,6 +27,7 @@ export type RootStackParamList = {
   ControlDocumental: undefined;
   Perfil: undefined;
   CompletarPerfil: undefined;
+  Reportes: undefined;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -58,6 +60,7 @@ export default function App() {
           <Stack.Screen name="ControlDocumental" component={ProximamenteScreen} options={{ title: 'Control Documental' }} />
           <Stack.Screen name="Perfil" component={PerfilScreen} options={{ title: 'Mi Perfil' }} />
           <Stack.Screen name="CompletarPerfil" component={CompletarPerfilScreen} options={{ headerShown: false }} />
+          <Stack.Screen name="Reportes" component={ReportesScreen} options={{ title: 'Reportes' }} />
         </Stack.Navigator>
       </NavigationContainer>
     </VisitaProvider>

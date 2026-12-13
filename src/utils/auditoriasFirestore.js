@@ -1,5 +1,5 @@
 import {
-  collection, doc, setDoc, updateDoc, query,
+  collection, doc, setDoc, updateDoc, deleteDoc, query,
   where, getDocs, serverTimestamp, orderBy, limit
 } from 'firebase/firestore';
 import { db, auth, storage } from '../config/firebase';
@@ -116,4 +116,12 @@ export async function subirPdfYGuardarUrl(auditoriaId, tipo, uri) {
     actualizadoEn: serverTimestamp(),
   });
   return url;
+}
+
+// Elimina una auditoría SIN TERMINAR. Las completas no se pueden borrar desde la app.
+export async function eliminarAuditoriaSinTerminar(auditoria) {
+  if (!auditoria || auditoria.estado === 'completa') {
+    throw new Error('Solo se pueden eliminar auditorías sin terminar');
+  }
+  await deleteDoc(doc(db, 'auditorias', auditoria.id));
 }

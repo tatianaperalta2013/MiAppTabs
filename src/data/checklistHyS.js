@@ -54,7 +54,7 @@ export const checklistHyS = [
       { id: 26, texto: 'Cartel de obra con codigo QR', normativa: 'AGC' },
       { id: 27, texto: 'Cartel del GCBA uso obligatorio de EPP', normativa: 'Res. 996/16' },
       { id: 28, texto: 'Carteles de uso obligatorio de EPP y seguridad en general distribuidos en toda la obra', normativa: 'Art. 1 inc. n) Res. 231/96' },
-      { id: 29, texto: 'Afiche obligatorio de la SRT sobre el COVID -19', normativa: 'Res. 29/20' },
+      { id: 29, texto: 'Existe en obra plano de evacuación en todos los pisos de la obra', normativa: 'Cap. 6 Dec. 911/96' },
     ],
   },
   {
