@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Informe fotográfico de HyS</title>
+<meta name="description" content="Armá un informe fotográfico de Higiene y Seguridad desde el celular: sacá fotos, clasificá cada hallazgo por gravedad y descargá el PDF.">
+<meta name="theme-color" content="#1a3a5c">
+<style>
+:root{--az:#1a3a5c;--az2:#0f2840;--na:#F4A836;--bg:#eef2f6;--ink:#1d2733;--mu:#5d7187;--li:#d7e0ea;--card:#fff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;overflow-x:clip}
+button,input,textarea,select{font:inherit;font-size:16px}
+button{cursor:pointer;border:0;border-radius:10px;min-height:46px;padding:0 16px;font-weight:600}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--na);outline-offset:2px}
+input,textarea{width:100%;border:1px solid var(--li);border-radius:10px;padding:11px 12px;background:#fff;color:var(--ink)}
+label{display:block;font-size:14px;font-weight:600;color:var(--az);margin:12px 0 4px}
+.wrap{max-width:760px;margin:0 auto;padding:0 16px}
+.hidden{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header.top{background:var(--az);color:#fff;padding:22px 0 18px;border-bottom:4px solid var(--na)}
+header.top h1{margin:0;font-size:28px;line-height:1.1}
+header.top p{margin:6px 0 0;color:#b5d4f4;font-size:15px}
+.paso{background:var(--card);border-radius:14px;padding:16px;margin:16px 0;box-shadow:0 1px 3px #0001}
+.paso h2{margin:0 0 4px;font-size:19px;color:var(--az)}
+.paso .ayuda{margin:0;color:var(--mu);font-size:14px}
+.fila2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.logoBox{display:flex;gap:12px;align-items:center;margin-top:4px}
+.logoBox img{max-height:48px;max-width:140px;border:1px solid var(--li);border-radius:6px;background:#fff;padding:3px}
+.btnSec{background:#e3ebf3;color:var(--az)}
+.btnPri{background:var(--na);color:var(--az2);width:100%;font-size:17px}
+.btnAz{background:var(--az);color:#fff}
+.btnRojo{background:#fde8e8;color:#b3261e}
+</style>
+
+<header class="top">
+  <div class="wrap">
+    <h1>Informe fotográfico de HyS</h1>
+    <p>Sacá las fotos, clasificá cada hallazgo y descargá el PDF. No hace falta usuario: todo queda en tu celular.</p>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="paso">
+    <h2>1. Datos del informe</h2>
+    <p class="ayuda">Aparecen en el encabezado del PDF.</p>
+    <label for="empresa">Empresa / estudio</label>
+    <input id="empresa" placeholder="Ej: Constructora del Sur">
+    <label>Logo (opcional)</label>
+    <div class="logoBox">
+      <img id="logoPrev" class="hidden" alt="Logo cargado">
+      <button type="button" class="btnSec" id="btnLogo">Cargar logo</button>
+      <button type="button" class="btnRojo hidden" id="btnQuitarLogo">Quitar</button>
+      <input type="file" id="inLogo" accept="image/*" class="hidden">
+    </div>
+    <label for="obra">Obra / establecimiento (dirección)</label>
+    <input id="obra" placeholder="Ej: Av. San Martín 1234">
+    <div class="fila2">
+      <div><label for="fecha">Fecha</label><input id="fecha" placeholder="dd/mm/aaaa" inputmode="numeric"></div>
+      <div><label for="autor">Realizado por</label><input id="autor" placeholder="Nombre y apellido"></div>
+    </div>
+  </section>
+
+<style>
+.lista{display:grid;gap:10px;margin-top:12px}
+.hall{display:grid;grid-template-columns:84px minmax(0,1fr);gap:12px;border:1px solid var(--li);border-radius:12px;padding:10px;background:#fff;border-left-width:8px}
+.hall img{width:84px;height:84px;object-fit:cover;border-radius:8px;background:#ddd}
+.hall .t{font-weight:600;font-size:15px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.hall .m{font-size:13px;color:var(--mu);margin-top:2px}
+.hall .acc{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.hall .acc button{min-height:38px;font-size:14px;padding:0 12px}
+.vacio{text-align:center;color:var(--mu);padding:22px 8px;border:2px dashed var(--li);border-radius:12px;margin-top:12px}
+.chip{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:20px;color:var(--az2)}
+</style>
+
+  <section class="paso">
+    <h2>2. Hallazgos</h2>
+    <p class="ayuda">Cada hallazgo lleva al menos una foto. Podés editarlo o borrarlo cuando quieras.</p>
+    <div id="lista" class="lista"></div>
+    <div id="vacio" class="vacio">Todavía no cargaste hallazgos.</div>
+    <button type="button" class="btnAz" id="btnNuevo" style="width:100%;margin-top:12px">+ Agregar hallazgo</button>
+  </section>
+
+<style>
+.estado{font-size:14px;color:var(--mu);text-align:center;margin:8px 0 0;min-height:1.5em}
+.acciones{display:grid;gap:10px}
+</style>
+
+  <section class="paso">
+    <h2>3. Descargar</h2>
+    <p class="ayuda">Se genera el PDF con el mismo formato del informe de la app.</p>
+    <div class="acciones" style="margin-top:12px">
+      <button type="button" class="btnPri" id="btnPdf">Descargar PDF</button>
+      <button type="button" class="btnSec hidden" id="btnCompartir">Compartir PDF (WhatsApp, mail…)</button>
+      <button type="button" class="btnRojo" id="btnReset">Empezar un informe nuevo</button>
+    </div>
+    <p class="estado" id="estado"></p>
+  </section>
+
+  <p style="text-align:center;color:var(--mu);font-size:13px;margin:8px 0 30px">Los datos se guardan solo en este dispositivo hasta que empieces un informe nuevo.</p>
+</main>
+
+<style>
+.modal{position:fixed;inset:0;background:var(--bg);z-index:10;overflow-y:auto}
+.modal .barra{position:sticky;top:0;background:var(--az);color:#fff;display:flex;align-items:center;justify-content:space-between;padding:10px 16px;z-index:2}
+.modal .barra h2{margin:0;font-size:18px}
+.modal .barra button{background:transparent;color:#fff;min-height:40px}
+.res{display:grid;gap:6px;margin-top:8px;max-height:300px;overflow-y:auto}
+.res button{background:#fff;border:1px solid var(--li);text-align:left;font-weight:400;font-size:14px;line-height:1.35;padding:8px 10px;min-height:44px;color:var(--ink)}
+.res button small{display:block;color:var(--mu);font-size:12px;margin-top:2px}
+.elegido{background:#fff6e6;border:2px solid var(--na);border-radius:12px;padding:10px 12px;margin-top:8px;font-size:15px}
+.elegido small{display:block;color:var(--mu);font-size:13px;margin-top:4px}
+.grav{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.grav button{border:3px solid transparent;color:var(--az2);font-size:14px;line-height:1.2;padding:8px}
+.grav button[aria-pressed=true]{border-color:var(--az);box-shadow:0 0 0 2px #fff inset}
+.fotos{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-top:8px}
+.fotos div{position:relative}
+.fotos img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px}
+.fotos button{position:absolute;top:4px;right:4px;min-height:32px;width:32px;padding:0;border-radius:50%;background:#000a;color:#fff}
+.dosBtn{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:8px}
+.link{background:none;color:var(--az);text-decoration:underline;min-height:40px;padding:0;font-weight:600}
+.error{color:#b3261e;font-size:14px;min-height:1.4em;margin:10px 0 0}
+</style>
+
+<div class="modal hidden" id="modal" role="dialog" aria-modal="true" aria-labelledby="tituloModal">
+  <div class="barra"><h2 id="tituloModal">Nuevo hallazgo</h2><button type="button" id="btnCerrar" aria-label="Cerrar">✕ Cerrar</button></div>
+  <div class="wrap" style="padding-bottom:40px">
+
+    <section class="paso">
+      <h2>¿Qué se observó?</h2>
+      <div id="zonaBuscar">
+        <label for="buscar">Buscar en el banco de riesgos</label>
+        <input id="buscar" placeholder="Escribí una palabra: baranda, extintor, tablero…" autocomplete="off">
+        <div class="res" id="res"></div>
+        <button type="button" class="link" id="btnManual">No está en la lista: escribirlo yo</button>
+      </div>
+      <div id="zonaElegido" class="hidden">
+        <div class="elegido" id="elegido"></div>
+        <button type="button" class="link" id="btnCambiar">Cambiar</button>
+      </div>
+      <div id="zonaManual" class="hidden">
+        <label for="manual">Observación</label>
+        <textarea id="manual" rows="3" placeholder="Describí lo observado"></textarea>
+        <button type="button" class="link" id="btnVolverLista">Buscar en la lista</button>
+      </div>
+      <label for="comentario">Comentario (opcional)</label>
+      <textarea id="comentario" rows="2" placeholder="Detalle, ubicación, acción sugerida…"></textarea>
+    </section>
+
+    <section class="paso">
+      <h2>Gravedad</h2>
+      <div class="grav" id="grav"></div>
+    </section>
+
+    <section class="paso">
+      <h2>Fotos</h2>
+      <div class="dosBtn">
+        <button type="button" class="btnAz" id="btnCamara">Sacar foto</button>
+        <button type="button" class="btnSec" id="btnGaleria">Elegir de galería</button>
+      </div>
+      <input type="file" id="inCamara" accept="image/*" capture="environment" class="hidden">
+      <input type="file" id="inGaleria" accept="image/*" multiple class="hidden">
+      <div class="fotos" id="fotos"></div>
+    </section>
+
+    <button type="button" class="btnPri" id="btnGuardar">Guardar hallazgo</button>
+    <p class="error" id="errorModal"></p>
+  </div>
+</div>
+
+<div class="modal hidden" id="confirma" role="dialog" aria-modal="true" style="background:#0008;display:flex;align-items:center;justify-content:center;padding:16px">
+  <div class="paso" style="max-width:420px;width:100%">
+    <h2 id="confTxt">¿Seguro?</h2>
+    <div class="dosBtn" style="margin-top:14px">
+      <button type="button" class="btnSec" id="confNo">Cancelar</button>
+      <button type="button" class="btnRojo" id="confSi">Sí</button>
+    </div>
+  </div>
+</div>
+<script>const BANCO = [{"t":"Se encuentra toda la documentacion reglamentaria completa en la carpeta de obra","n":"Criterio interno de la auditoría","c":"LEGAJO TECNICO"},{"t":"Se encuentra toda la documentacion archivada de acuerdo al orden especificado","n":"Criterio interno de la auditoría","c":"LEGAJO TECNICO"},{"t":"Se encuentra planilla de datos y control de documentación actualizada en la nube, con los contratos activos.","n":"Criterio interno de la auditoría","c":"LEGAJO TECNICO"},{"t":"Se encuentra toda la documentacion reglamentaria digitalizada en el servidor","n":"Criterio interno de la auditoría","c":"LEGAJO TECNICO"},{"t":"Existe un plan de capacitacion de acuerdo a los riesgos especificos de la obra.","n":"Art. 1 inc. g) Res. 231/96","c":"CAPACITACIONES"},{"t":"Se realiza la capacitacion de HyS de todo el personal de acuerdo al plan de capacitacion","n":"Art. 1 inc. m) Res. 231/96","c":"CAPACITACIONES"},{"t":"Se realizan inducciones de HyS a todo personal ingresante","n":"Art. 1 inc. g) Res. 231/96","c":"CAPACITACIONES"},{"t":"Existe procedimiento especifico escrito (cadena de llamados - numeros de emergencia - etc)","n":"Dec. 1338/96, Art. 10","c":"ACCIDENTES"},{"t":"Existen capacitaciones especificas sobre el procedimiento de accidentes","n":"Art. 1 inc. g) Res. 231/96","c":"ACCIDENTES"},{"t":"Existen informes de investigacion de accidentes","n":"Dec. 1338/96, Art. 10 - Ley 19587 Art 5 inc f","c":"ACCIDENTES"},{"t":"Existe un registro y estadistica de los accidentes ocurridos","n":"Dec. 1338/96, Art. 10 - Ley 19587 Art 5 inc f","c":"ACCIDENTES"},{"t":"Existen los registros estadísticos de los subcontratistas activos en obra","n":"Dec. 1338/96, Art. 10 - Ley 19587 Art 5 inc f","c":"ACCIDENTES"},{"t":"Los subcontratistas presentan informes de accidentes en el caso que corresponda","n":"Interno","c":"ACCIDENTES"},{"t":"Existen simulacros del procedimiento para accidentes y se registran sus resultados","n":"Dec. 1338/96, Art. 10","c":"ACCIDENTES"},{"t":"Existe un plan de evacuacion (Procedimiento - grupo de emergencia - numeros de emergencia - etc)","n":"Art. 93 Cap. 6 Dec. 911/96","c":"PREVENCION CONTRA INCENDIO"},{"t":"Existe capacitacion especifica sobre el plan de evacuacion","n":"Art. 1 inc. g) Res. 231/96","c":"PREVENCION CONTRA INCENDIO"},{"t":"Existen simulacros del plan de evacuacion y se registran sus resultados","n":"Dec. 351/79, Anexo I, Cap. 18, Art. 187; Ley 19587, Art. 9, inc. k)","c":"PREVENCION CONTRA INCENDIO"},{"t":"Existen cantidad de matafuegos acorde a los riesgos.","n":"Art.88 Cap. 6 Dec. 911/96","c":"PREVENCION CONTRA INCENDIO"},{"t":"Las salidas de emergencias se encuentran señalizadas con carteleria","n":"Art. 69 Cap. 6 Dec. 911/96","c":"PREVENCION CONTRA INCENDIO"},{"t":"Existen rutas de evacuacion libres y señalizadas","n":"Art. 69 Cap. 6 Dec. 911/96","c":"PREVENCION CONTRA INCENDIO"},{"t":"Existen luces de emergencia acorde a la obra y sus sectores","n":"Art 136 inc a) Cap. 7 Dec. 911/96","c":"PREVENCION CONTRA INCENDIO"},{"t":"Se encuentra implementado la cartelería que especifique los líderes de evacuación","n":"Interno","c":"PREVENCION CONTRA INCENDIO"},{"t":"Existre registro del control del estado de los matafuegos","n":"Art.90 Cap. 6 Dec. 911/96","c":"PREVENCION CONTRA INCENDIO"},{"t":"Afiche de 0800 de la ART","n":"Res. 70/97","c":"CARTELERIA DE OBRA"},{"t":"Cartel para sticker de inspecciones","n":"Res. 6019/12","c":"CARTELERIA DE OBRA"},{"t":"Cartel de obra con codigo QR","n":"AGC","c":"CARTELERIA DE OBRA"},{"t":"Cartel del GCBA uso obligatorio de EPP","n":"Res. 996/16","c":"CARTELERIA DE OBRA"},{"t":"Carteles de uso obligatorio de EPP y seguridad en general distribuidos en toda la obra","n":"Art. 1 inc. n) Res. 231/96","c":"CARTELERIA DE OBRA"},{"t":"Existe en obra plano de evacuación en todos los pisos de la obra","n":"Cap. 6 Dec. 911/96","c":"CARTELERIA DE OBRA"},{"t":"Baños adecuados en proporción al personal c/15 1inod. 1 mig. 2 lav. 5 duchas","n":"Art. 1 inc. a) Res. 231/96","c":"INFRAESTRUCTURA DE OBRA"},{"t":"Baños y vestuarios limpios y ordenados","n":"Art. 1 inc. a) Res. 231/96","c":"INFRAESTRUCTURA DE OBRA"},{"t":"Provisión de agua potable (Analisis fisico quimico y bacteriologico)","n":"Art. 1 inc. b) Res. 231/96","c":"INFRAESTRUCTURA DE OBRA"},{"t":"Vivienda personal 6 m2 por dormitorio","n":"Art. 22 inc a) Cap. 5 -  Dec. 911/96","c":"INFRAESTRUCTURA DE OBRA"},{"t":"Existe comedor adecuado según normativa.","n":"Art. 30. Cap. 5 -  Dec. 911/96","c":"INFRAESTRUCTURA DE OBRA"},{"t":"Los vestuarios disponen de extintores y luces de emergencia","n":"Interno","c":"INFRAESTRUCTURA DE OBRA"},{"t":"Existe extinguidor reglamentario triclase 10 kg.","n":"Art. 1 inc. j) Res. 231/96","c":"INFRAESTRUCTURA DE OBRA"},{"t":"Existe Botiquin de primeros auxilios.","n":"Ley 19587 Art 9 inc i","c":"INFRAESTRUCTURA DE OBRA"},{"t":"Existe Camilla y cuello ortopedico para emergencias.","n":"Interno","c":"INFRAESTRUCTURA DE OBRA"},{"t":"Vías de circulación apropiadas en la obra","n":"Art. 45 inc.b) Cap. 6 - Dec. 911/96.","c":"ALMACENAMIENTO DE MATERIALES"},{"t":"Se evita el deslizamiento de materiales o caídas mediante medios eficaces.","n":"Art. 45 inc.c) Cap. 6 - Dec. 911/96.","c":"ALMACENAMIENTO DE MATERIALES"},{"t":"Cuando se estiban materiales se dejan pasillos de 0,60 m","n":"Art. 45 in. e) Cap. 6 Dec. 911/96","c":"ALMACENAMIENTO DE MATERIALES"},{"t":"Existe Orden y limpieza","n":"Art. 46 Cap. 6 Dec: 911/96","c":"ALMACENAMIENTO DE MATERIALES"},{"t":"Existen medios de acceso y salidas seguros en todos los lugares de trabajo","n":"Art. 47 Cap. 6 Dec 911/96","c":"ALMACENAMIENTO DE MATERIALES"},{"t":"Proteger aberturas de pisos con cubiertas estables","n":"Art. 52 inc.a) Cap. 6 Dec. 911/96","c":"RIESGO DE CAIDA DE PERSONAS"},{"t":"Aberturas en paredes se protegerán con barandas rigidas, 1,00 0,50 y zócalo","n":"Art. 52 inc.b) Cap. 6 Dec. 911/96","c":"RIESGO DE CAIDA DE PERSONAS"},{"t":"Se identifican los lugares con riesgo de caídas de personas (Carteleria - pintar pases de losa- etc.)","n":"Art. 52 inc. d) Cap. 6 Dec. 911/96","c":"RIESGO DE CAIDA DE PERSONAS"},{"t":"Los operarios que trabajan a mas de 2mts de altura utilizan arnes de seguridad sujeto a linea de vida","n":"Art. 57 Cap. 6 Dec. 911/96","c":"RIESGO DE CAIDA DE PERSONAS"},{"t":"Existen defensas o pantallas de proteccion reglamentarias en linea municipal y propiedades linderas","n":"Cod. de edif. Item 4.5.5","c":"RIESGO DE CAIDA DE OBJETOS"},{"t":"Existen defensas o pantallas de proteccion reglamentarias en pulmones internos del edificio","n":"Cod. de edif. Item 4.5.5","c":"RIESGO DE CAIDA DE OBJETOS"},{"t":"Se encuentran rigidas y estables las defensas o pantallas de proteccion reglamentarias","n":"Cod. de edif. Item 4.5.5","c":"RIESGO DE CAIDA DE OBJETOS"},{"t":"Se encuentran limpias y libre de acumulacion de objetos las defensas o pantallas de proteccion reglamentarias","n":"Cod. de edif. Item 4.5.5","c":"RIESGO DE CAIDA DE OBJETOS"},{"t":"Los huecos de ascensor poseen cubiertas cada 3 pisos, para evitar la caida libre de objetos","n":"GCBA","c":"RIESGO DE CAIDA DE OBJETOS"},{"t":"Cubiertas por encima del piso de trabajo para proteger a los trabajadores contra  la caída de objetos","n":"Art. 50 inc.a) Cap. 6 Dec. 911/96","c":"RIESGO DE CAIDA DE OBJETOS"},{"t":"Señalizar y vallar: obras, máquinas y equipamiento","n":"Art. 61 Cap. 6 Dec. 911/96","c":"TRABAJOS EN VIA PUBLICA"},{"t":"Señales y vallados en buenas condiciones, colocar señaleros","n":"Art. 62 Cap. 6 Dec. 911/96","c":"TRABAJOS EN VIA PUBLICA"},{"t":"Trabajos cercanos a lineas de servicio, identificar y aislar riesgo","n":"Art. 64 Cap. 6 Dec. 911/96","c":"TRABAJOS EN VIA PUBLICA"},{"t":"Existen sendas peatonales seguras y señalizadas ( cartelería peatón circule con precaución, desvíos, rampa para discapacitados)","n":"Interno","c":"TRABAJOS EN VIA PUBLICA"},{"t":"Interrupción de tareas por lluvias o vientos.","n":"Art. 65 Cap. 6 Dec. 911/96","c":"TRABAJOS EN VIA PUBLICA"},{"t":"Existen sendas peatonales seguras y bien señalizadas","n":"Art. 45 inc.b) Cap. 6 - Dec. 911/96.","c":"TRABAJOS EN VIA PUBLICA"},{"t":"Indicación de señalizaciones y sus caracteristicas para la obra","n":"Art. 66 Cap. 6 Dec. 911/96","c":"SEÑALIZACION"},{"t":"Se encuentran señalizados los barandales y defensa perimetrales ( carterlería prohibido apoyarse riesgo de caída)","n":"Criterio interno de la auditoría","c":"SEÑALIZACION"},{"t":"Disponen de Caballetes reglamentarios de obra (N° de expedientes, etc)","n":"Criterio interno de la auditoría","c":"SEÑALIZACION"},{"t":"Se encuentra colocada las políticas de SSYMA","n":"Criterio interno de la auditoría","c":"SEÑALIZACION"},{"t":"Vestuario se encuentra indicado Nombre de empresa, N° de ART- N° de responsable operativo.","n":"Criterio interno de la auditoría","c":"SEÑALIZACION"},{"t":"Señalar lugares de acceso, caminos de obras, riesgos existenten en los lugares, etc","n":"Art. 69 Cap. 6 Dec. 911/96","c":"SEÑALIZACION"},{"t":"Tendido de cables aereo a no menos de 2,40 m de altura o subterráneo.","n":"Art. 86 Cap. 6 Dec. 911/96","c":"INSTALACIONES ELECTRICAS"},{"t":"Los tableros eléctricos disponen de tapa interna anti contacto","n":"Interno","c":"INSTALACIONES ELECTRICAS"},{"t":"Los tableros se encuentran con señalización de riesgos específicos","n":"Interno","c":"INSTALACIONES ELECTRICAS"},{"t":"El acceso al tablero se encuentra libre y de fácil acceso","n":"Interno","c":"INSTALACIONES ELECTRICAS"},{"t":"Tablero principal con disyuntor y termica","n":"Art. 1inc. i) Res. 231/96","c":"INSTALACIONES ELECTRICAS"},{"t":"Medicion de Puesta a tierra","n":"Art. 1inc. i) Res. 231/96","c":"INSTALACIONES ELECTRICAS"},{"t":"Se registra el mantenimiento de las instalaciones y todos sus elementos.","n":"Art. 87 Cap. 6 Dec. 911/96","c":"INSTALACIONES ELECTRICAS"},{"t":"Almacén independiente restringido a nivel de piso","n":"Art. 95 inc. a) Cap. 6 Dec. 911/96","c":"DEPOSITOS (INFLAMABLES - CORROSIVOS- CONTAMINANTES"},{"t":"Locales ventilados y protegidos de la acción solar, apartados del obrador","n":"Art. 95 inc. b) Cap. 6 Dec. 911/96","c":"DEPOSITOS (INFLAMABLES - CORROSIVOS- CONTAMINANTES"},{"t":"Elementos estancos para contención de derrames","n":"Art. 95 inc c) Cap. 6 Dec. 911/96","c":"DEPOSITOS (INFLAMABLES - CORROSIVOS- CONTAMINANTES"},{"t":"Instalación eléctrica antiexplosiva","n":"Art. 95 inc. d) Cap.6 Dec. 911/96","c":"DEPOSITOS (INFLAMABLES - CORROSIVOS- CONTAMINANTES"},{"t":"Carteles indicando el riesgo","n":"Art. 93 Cap. 6 Dec. 911/96","c":"DEPOSITOS (INFLAMABLES - CORROSIVOS- CONTAMINANTES"},{"t":"Identificacion de los productos","n":"GCBA","c":"DEPOSITOS (INFLAMABLES - CORROSIVOS- CONTAMINANTES"},{"t":"Hojas de seguridad de los productos","n":"Interno","c":"DEPOSITOS (INFLAMABLES - CORROSIVOS- CONTAMINANTES"},{"t":"Sector de almacenamiento de materiales se encuentran señalizados","n":"Interno","c":"DEPOSITOS (INFLAMABLES - CORROSIVOS- CONTAMINANTES"},{"t":"Elementos de extinsion de incendio acorde al riesgo.","n":"Art.88 Cap. 6 Dec. 911/96","c":"DEPOSITOS (INFLAMABLES - CORROSIVOS- CONTAMINANTES"},{"t":"Existe plan de contencion de derrames","n":"Dec. 1338/96, Art. 10 - Ley 19587 Art 5 inc f","c":"DEPOSITOS (INFLAMABLES - CORROSIVOS- CONTAMINANTES"},{"t":"Se entregan EPP al personal, acorde a las tareas.","n":"Art. 98 Cap. 6 Dec.911/96","c":"ELEMENTOS DE PROTECCION PERSONAL"},{"t":"Se registra correctamente la entrega de los EPP","n":"Art. 1inc. e) Res. 231/96","c":"ELEMENTOS DE PROTECCION PERSONAL"},{"t":"Los epp entregados son exclusivamente de uso personal","n":"Art. 102 Cap. 6 Dec.911/96","c":"ELEMENTOS DE PROTECCION PERSONAL"},{"t":"La proteccion respiratoria es acorde al riesgo (por polvo, humo fibras, etc.)","n":"Art. 113 Cap. 6 Dec. 911/96","c":"ELEMENTOS DE PROTECCION PERSONAL"},{"t":"Proteccion respiratoria sust, químicas con inyección de aire.","n":"Art. 114 Cap. 6 Dec. 911/96","c":"ELEMENTOS DE PROTECCION PERSONAL"},{"t":"Medidas de prevención y control de contaminantes o entrega de E.P.P. Adecuados","n":"Art 117 Cap. 7 Dec.911/96","c":"NORMAS HIGIENICO-AMBIENTALES EN OBRA"},{"t":"Los locales confinados, deben ser ventilados","n":"Art 120 Cap 7 Dec. 911/96","c":"NORMAS HIGIENICO-AMBIENTALES EN OBRA"},{"t":"Ningún trabajador puede estar expuesto a más de 90 decibeles","n":"Art. 127 Cap. 7 Dec. 911/96","c":"NORMAS HIGIENICO-AMBIENTALES EN OBRA"},{"t":"Iluminación adecuada","n":"Art 133 inc a) Cap. 7 Dec. 911/96","c":"NORMAS HIGIENICO-AMBIENTALES EN OBRA"},{"t":"Programa de trabajo que contemple medidas de seguridad.","n":"Art. 138 inc. a) Cap. 8 Dec 911/96","c":"DEMOLICION"},{"t":"Afianzar las partes inestables de la construcción","n":"Art. 138 inc. b) Cap. 8 Dec 911/96","c":"DEMOLICION"},{"t":"Interrupción de los servicios de gas, luz telefono, electricidad","n":"Art. 138 inc. d) Cap. 8 Dec 911/96","c":"DEMOLICION"},{"t":"Establecer zonas de exclusión","n":"Art. 139, Cap. 8, Dec. 911/96","c":"DEMOLICION"},{"t":"Distancia de seguridad de la zona de demolición,","n":"Art. 140 inc.  a/b) Cap. 8 Dec 911/96","c":"DEMOLICION"},{"t":"Demolición en altura uso obligatorio de andamios, evitar riesgos de caídas, usos de arnes","n":"Art. 140 inc.  d) Cap. 8 Dec 911/96","c":"DEMOLICION"},{"t":"Apuntalamiento de muros medianeros","n":"Art. 140 inc.  g) Cap. 8 Dec 911/96","c":"DEMOLICION"},{"t":"Se verificará las condiciones de seguridad antes de comenzar cada jornada, debe estar documentado","n":"Art. 142, Cap. 8, Dec. 911/96","c":"EXCAVACIONES"},{"t":"Señalización de zanjas y excavaciones.","n":"Art 145 Cap. 8 Dec. 911/96","c":"EXCAVACIONES"},{"t":"Deberá tenerse en cuenta la resistencia del suelo en los bordes de la excavación, cuando éstos se utilicen para colocar materiales o desplazar cargas","n":"Art. 148 Cap. 8 Dec. 911/96","c":"EXCAVACIONES"},{"t":"Riesgo de desprendimientos se deberá colocar tablaestacas o entibados","n":"Art. 149Cap. 8 Dec. 911/96","c":"EXCAVACIONES"},{"t":"Trabajadores, fondo de pozo, dist. min. de la maq. 2 veces el largo del brazo","n":"Art. 150 inc. d) Cap. 8 Dec. 911/96","c":"EXCAVACIONES"},{"t":"Dos sistemas de comunicación  independientes.","n":"Art. 152 Cap. 8 Dec. 911/96","c":"EXCAVACIONES"},{"t":"Se encuentran zanjas y troneras con barandales rígidos a 1 metro de altura y 0,50","n":"Interno","c":"EXCAVACIONES"},{"t":"Excavaciones con más de 1,80 metros el personal usa arnés de seguridad y disponen de línea de vida.","n":"Interno","c":"EXCAVACIONES"},{"t":"En excavaciones que exceden de 1 metro disponen de escalera","n":"Interno","c":"EXCAVACIONES"},{"t":"Submuración, recalce de muros.","n":"Art. 155 Cap. 8 Dec. 911/96","c":"EXCAVACIONES"},{"t":"Uso de elementos de protección personal","n":"Art. 189 Cap. 9 Dec. 911/96","c":"MAQUINAS P/ TRABAJAR LA MADERA, CORTE DE LADRILLOS, CERAMICOS, ETC."},{"t":"Protección con accionamiento de parada, cubrir los sectores de corte","n":"Art. 190 Cap. 9 Dec. 911/96","c":"MAQUINAS P/ TRABAJAR LA MADERA, CORTE DE LADRILLOS, CERAMICOS, ETC."},{"t":"Sierra circular, provista por resguardos inferior y superior","n":"Art. 193 Cap. 9 Dec. 911/96","c":"MAQUINAS P/ TRABAJAR LA MADERA, CORTE DE LADRILLOS, CERAMICOS, ETC."},{"t":"Sierra sin fin hoja recubierta hasta punto de corte","n":"Art. 194 Cap. 9 Dec. 911/96","c":"MAQUINAS P/ TRABAJAR LA MADERA, CORTE DE LADRILLOS, CERAMICOS, ETC."},{"t":"Cepilladora resguardo que cubra la ranura en su largo","n":"Art. 195 Cap. 9 Dec. 911/96","c":"MAQUINAS P/ TRABAJAR LA MADERA, CORTE DE LADRILLOS, CERAMICOS, ETC."},{"t":"Capacitación en relación a los riesgos de la herramienta que emplean","n":"Art. 199 Cap. 9 Dec. 911/96","c":"HERRAMIENTAS de ACCIONAMIENTO MANUAL y  MECANICAS"},{"t":"Herramientas portátiles acción. por energía interna protegidas p/evitar contacto","n":"Art. 200 Cap. 9 Dec. 911/96","c":"HERRAMIENTAS de ACCIONAMIENTO MANUAL y  MECANICAS"},{"t":"Con materiales inflamables, uso de herram. Que no hagan chispa.","n":"Art. 203 Cap. 9 Dec. 911/96","c":"HERRAMIENTAS de ACCIONAMIENTO MANUAL y  MECANICAS"},{"t":"Cables y accesorios c/protección mecánica","n":"Art. 208 Cap. 9 Dec. 911/96","c":"HERRAMIENTAS de ACCIONAMIENTO MANUAL y  MECANICAS"},{"t":"Las escaleras de madera no se deben pintar","n":"Art. 213. Cap. 9 Dec. 911/96","c":"ESCALERAS Y SUS PROTECCIONES"},{"t":"Deben sobrepasar 1,00 m el lugar de acceso","n":"Art. 214 inc. b) Cap. 9 Dec. 911/96","c":"ESCALERAS Y SUS PROTECCIONES"},{"t":"Apoyada sobre plano firme","n":"Art. 214 inc. c) Cap. 9 Dec. 911/96","c":"ESCALERAS Y SUS PROTECCIONES"},{"t":"Escaleras  de 2 hojas, no deben sobrepasar los 6 m de longitud.","n":"Art. 215 inc a) Cap. 9 Dec. 911/96","c":"ESCALERAS Y SUS PROTECCIONES"},{"t":"Deben asegurar estabilidad y rigidez.","n":"Art. 215 inc b) Cap. 9 Dec. 911/96","c":"ESCALERAS Y SUS PROTECCIONES"},{"t":"Escaleras extensibles superposición entre tramos 1,00 m","n":"Art. 216 Cap. 9 Dec. 911/96","c":"ESCALERAS Y SUS PROTECCIONES"},{"t":"Deben soportar sin peligro las cargas previstas","n":"Art. 219 inc. a) Cap. 9 Dec. 911/96","c":"ESCALERAS ESTRUCTURALES TEMPORARIAS"},{"t":"Tener un ancho de 0,60 m","n":"Art. 219 inc. b) Cap. 9 Dec. 911/96","c":"ESCALERAS ESTRUCTURALES TEMPORARIAS"},{"t":"Con mas de 1,00 m de altura debe tener 2 pasamanos","n":"Art. 219 inc. c) Cap. 9 Dec. 911/96","c":"ESCALERAS ESTRUCTURALES TEMPORARIAS"},{"t":"Alzada máxima 0,20 m pedada mínima 0,25 m","n":"Art. 219 inc. d) Cap. 9 Dec. 911/96","c":"ESCALERAS ESTRUCTURALES TEMPORARIAS"},{"t":"Rigidez, resistencia y estabilidad","n":"Art. 222 inc. a,b,c) Cap.9 Dec. 911/96","c":"ANDAMIOS - PLATAFORMAS"},{"t":"Asegurar inmovilidad lateral y vertical.","n":"Art. 222 inc. f ) Cap. 9  Dec. 911/96","c":"ANDAMIOS - PLATAFORMAS"},{"t":"Plataformas ubicadas a mas de 2,00 m barandas a 1,00 - 0,50 y zócalos","n":"Art. 223 Cap. 9 Dec. 911/96","c":"ANDAMIOS - PLATAFORMAS"},{"t":"Plataformas debe tener un ancho total  de 0,60m","n":"Art. 224 Cap. 9 Dec. 911/96","c":"ANDAMIOS - PLATAFORMAS"},{"t":"Los tablones de la plataforma deben estar trabados y amarrados","n":"Art. 225  Cap. 9 Dec. 911/96","c":"ANDAMIOS - PLATAFORMAS"},{"t":"El espacio máximo entre muro y plataforma no debe ser mayor de 0,20 m si es mayor debe colocarse baranda a una altura de 0,70 m","n":"Art. 227 Cap 9 Dec. 911/96","c":"ANDAMIOS - PLATAFORMAS"},{"t":"Andamios de 6 mts de altura o mas deben estar armados en base a calculo","n":"Art. 221 Cap. 9 Dec. 911/96","c":"ANDAMIOS - PLATAFORMAS"},{"t":"Andamios fuera de uso o habilitados se encuentran identificados con obleas","n":"Interno","c":"ANDAMIOS - PLATAFORMAS"},{"t":"Montantes de andamios: verticales, dist. Max. 3,00 m, empotrad. al suelo  sustentados sobre calces apropiados que eviten deslizamientos","n":"Art. 228 Cap. 9 Dec. 911/96","c":"ANDAMIOS - PLATAFORMAS"},{"t":"Calculo de contrapesos firmado por profesional con incumbencia","n":"GCBA","c":"BALANCINES"},{"t":"Libre a uso firmado por profesional con incumbencia.","n":"GCBA","c":"BALANCINES"},{"t":"Chequeo regular realizado por el responsable de la tarea.","n":"Art. 231 Cap. 9 Dec. 911/96","c":"BALANCINES"},{"t":"Los trabajadores deben usar arnes de seguridad con sistema T4 , amarrado a punto fijo","n":"Art. 229 Cap. 9 Dec. 911/96","c":"BALANCINES"},{"t":"Existe procedimiento escrito especifico de la tarea","n":"Interno","c":"BALANCINES"},{"t":"Esta señalizada y sectorizada la zona de exclusion","n":"Art. 69 Cap. 6 Dec. 911/96","c":"BALANCINES"},{"t":"Existe la permanencia de un responsable de tarea o personal de hys","n":"Interno","c":"BALANCINES"},{"t":"Asientos de 0,60 x 0,30 m con topes para evitar golpes contra el muro","n":"Art. 239 Cap. 9 Dec. 911/96","c":"SILLETAS"},{"t":"La eslinga o soga debe ser pasante, por lo menos por 4 agujeros o puntos","n":"Art. 240 inc b) Cap. 9 dec. 911/96","c":"SILLETAS"},{"t":"Uso de cinturón de seguridad anclado a punto fijo independiente","n":"Art. 241 Cap. 9 dec. 911/96","c":"SILLETAS"},{"t":"Los trabajadores deben usar arnes de seguridad con sistema T4 y descensor,  amarrado a punto fijo","n":"Art. 229 Cap. 9 Dec. 911/96","c":"SILLETAS"},{"t":"Existe procedimiento escrito especifico de la tarea","n":"Interno","c":"SILLETAS"},{"t":"Esta señalizada y sectorizada la zona de exclusion","n":"Art. 69 Cap. 6 Dec. 911/96","c":"SILLETAS"},{"t":"Existe la permanencia de un responsable de tarea o personal de hys","n":"Interno","c":"SILLETAS"},{"t":"Para operaciones c/ maquinas el personal debe estar capacitado","n":"Art. 246 Cap. Dec. 911/96","c":"VEHICULOS Y MAQUINARIA  AUTOMOTRIZ"},{"t":"Sistema de frenos luces frontales traseras y bocinas","n":"Art. 248 inc. a) Cap. Dec. 911/96","c":"VEHICULOS Y MAQUINARIA  AUTOMOTRIZ"},{"t":"Espejos retrovisores ,luces de marcha atrás, señal de marcha atrás audible, cinturón de seguridad, marcas reflectantes","n":"Art. 248 inc. b) Cap. Dec. 911/96","c":"VEHICULOS Y MAQUINARIA  AUTOMOTRIZ"},{"t":"Rotulo visible con indicación de carga máxima","n":"Art. 249 Cap. Dec. 911/96","c":"VEHICULOS Y MAQUINARIA  AUTOMOTRIZ"},{"t":"Habilitada y con libre uso","n":"Cod. de edif. Item 4.4.2","c":"GRUAS"},{"t":"Bosquejo que indique radio de giro y zonas criticas en la obra","n":"Cod. de edif. Item 4.4.2","c":"GRUAS"},{"t":"Mantenimiento periodico y registro del mismo","n":"Art. 267 Cap. Dec. 911/96","c":"GRUAS"},{"t":"Utilizacion de señales sonoras para cargas suspendidas (silbato)","n":"Interno","c":"GRUAS"},{"t":"Personal adiestrado y capacitado (Certifcado o carnet para operador y eslingadores)","n":"Art. 265 Cap. Dec. 911/96","c":"GRUAS"},{"t":"Señalizacion de lugares criticos","n":"Art. 268 Cap. Dec. 911/96","c":"GRUAS"},{"t":"Las cargas suspendidas deben ser guiadas por sogas","n":"Art. 271 Cap. Dec. 911/96","c":"GRUAS"},{"t":"Huecos protegidos con mallas rejas para evitar caída de personas o cosas","n":"Art. 283 Cap. 9 Dec. 911/96","c":"ASCENSORES -MONTACARGAS - GUINCHES - PLUMITAS"},{"t":"Accesos al montacargas puertas resistentes  o protecciones análogas","n":"Art. 284 Cap. 9 Dec. 911/96","c":"ASCENSORES -MONTACARGAS - GUINCHES - PLUMITAS"},{"t":"Indicar carga maxima","n":"Art. 266 Cap. 9 Dec. 911/96","c":"ASCENSORES -MONTACARGAS - GUINCHES - PLUMITAS"},{"t":"Mantenimiento y registro del mismo (check list - etc)","n":"Art. 267Cap. 9 Dec. 911/96","c":"ASCENSORES -MONTACARGAS - GUINCHES - PLUMITAS"},{"t":"Puertas con trabas electromecánicas","n":"Art. 288 inc a) Cap 9 Dec. 911/96","c":"ASCENSORES -MONTACARGAS - GUINCHES - PLUMITAS"},{"t":"Sistemas que provoquen la detencion inmediata y trabado contra las guias","n":"Art. 288 inc e) Cap Dec. 911/96","c":"ASCENSORES -MONTACARGAS - GUINCHES - PLUMITAS"},{"t":"Indicar peso máximo y cantidad de pasajeros","n":"Art. 288 inc f) Cap 9 Dec. 911/96","c":"ASCENSORES -MONTACARGAS - GUINCHES - PLUMITAS"},{"t":"Se realiza check list diario sobre el estado del  montapersonas","n":"Criterio interno de la auditoría","c":"ASCENSORES -MONTACARGAS - GUINCHES - PLUMITAS"},{"t":"Montacargas disponen de cartelería específica ( Uso de arnes, Prohibido transportar personas, riesgo de caída,operadores autorizados  etc)","n":"Interno","c":"ASCENSORES -MONTACARGAS - GUINCHES - PLUMITAS"},{"t":"Operador del montapersonas habiliyado y certificado","n":"Interno","c":"ASCENSORES -MONTACARGAS - GUINCHES - PLUMITAS"},{"t":"Posee libre uso reglamentario presentado en organismo correspondiente","n":"Cod. de edif. Item 4.4.2","c":"ASCENSORES -MONTACARGAS - GUINCHES - PLUMITAS"},{"t":"Mantenimiento y registro mensual del mismo (Libro rubricado para ascensores)","n":"GCBA","c":"ASCENSORES -MONTACARGAS - GUINCHES - PLUMITAS"},{"t":"No tendrán defectos visibles","n":"Art 293 inc c) Cap 9 Dec 911/96","c":"CABLES METALICOS, CUERDAS, CADENAS, ESLINGAS Y GANCHOS"},{"t":"Deben ser ensayados antes de iniciar la obra, o se lo destine a otro uso.","n":"Art. 289 inc a y b) Cap 9 Dec. 911/96","c":"CABLES METALICOS, CUERDAS, CADENAS, ESLINGAS Y GANCHOS"},{"t":"Controles del estado con periodicidad que indique el resp. De HYS","n":"Art. 289 inc d) Cap 9 Dec. 911/96","c":"CABLES METALICOS, CUERDAS, CADENAS, ESLINGAS Y GANCHOS"},{"t":"Deben tener identificada la carga máxima","n":"Art. 289 inc d) Cap 9 Dec. 911/96","c":"CABLES METALICOS, CUERDAS, CADENAS, ESLINGAS Y GANCHOS"},{"t":"Todo elemento defectuoso debe cambiarse, evitar  contactos con cantos vivos","n":"Art. 292 Cap 9 dec. 911/96","c":"CABLES METALICOS, CUERDAS, CADENAS, ESLINGAS Y GANCHOS"},{"t":"Los cables de acero deben ser lubricados periódicamente","n":"Art 293 inc e) Cap 9 Dec 911/96","c":"CABLES METALICOS, CUERDAS, CADENAS, ESLINGAS Y GANCHOS"},{"t":"Se deben reemplazar si presentan desgastes","n":"Art 295 Cap. 9 Dec 911/96","c":"CABLES METALICOS, CUERDAS, CADENAS, ESLINGAS Y GANCHOS"},{"t":"Almacenamiento no deben estar en contacto con tierra, arena, etc.","n":"Art 296 Cap. 9 Dec 911/96","c":"CABLES METALICOS, CUERDAS, CADENAS, ESLINGAS Y GANCHOS"},{"t":"Las cuerdas no deben emplearse cuando están húmedas","n":"Art. 298 Cap. 9 Dec 911/96","c":"CABLES METALICOS, CUERDAS, CADENAS, ESLINGAS Y GANCHOS"},{"t":"Uso obligatorio de acuerdo a la resistencia al tracción","n":"Art. 301 Cap 9 Dec 911/96","c":"CABLES METALICOS, CUERDAS, CADENAS, ESLINGAS Y GANCHOS"},{"t":"Las cadenas no deben usarse con eslabones deformados","n":"Art. 302 Cap. 9 Dec 911/96","c":"CABLES METALICOS, CUERDAS, CADENAS, ESLINGAS Y GANCHOS"},{"t":"Las poleas deben ser apropiadas al tipo de cadenas","n":"Art. 305 Cap. 9 Dec 911/96","c":"CABLES METALICOS, CUERDAS, CADENAS, ESLINGAS Y GANCHOS"},{"t":"Deben estar protegidas de cantos vivos","n":"Art. 311 Cap. 9 Dec. 911/96","c":"CABLES METALICOS, CUERDAS, CADENAS, ESLINGAS Y GANCHOS"},{"t":"No deben estar deshilachados","n":"Art. 319 inc d) Cap. 9 Dec. 911/96","c":"CABLES METALICOS, CUERDAS, CADENAS, ESLINGAS Y GANCHOS"},{"t":"Indicar contenido del cilindro en el cabezal y capuchón","n":"Art 362 inc b) Cap. 9 Dec. 911/96","c":"CILINDROS Y APARATOS SOMETIDOS A PRESION"},{"t":"Todos los reguladores para oxigeno u otros gases deben tener manómetro alta presión y baja presión","n":"Art 351 Cap. 9 Dec 911/96","c":"CILINDROS Y APARATOS SOMETIDOS A PRESION"},{"t":"Almacenamiento bajo estrictas condiciones de seguridad apartados y sujetos a elementos fijos","n":"Art 363 Cap. 9 dec 911/96","c":"CILINDROS Y APARATOS SOMETIDOS A PRESION"},{"t":"Los cilindros deben estar protegidos de las variaciones de temperaturas y descargas eléctricas","n":"Art 364 cap. 9 Dec. 911/96","c":"CILINDROS Y APARATOS SOMETIDOS A PRESION"},{"t":"Las conexiones a los cilíndros deben tener abrazaderas","n":"Art 366 cap. 9 Dec. 911/96","c":"CILINDROS Y APARATOS SOMETIDOS A PRESION"},{"t":"Los compresores con manómetros prot. c/ estallidos y con disposit. automáticos que impidan sobrepasar la presión máxima de trabajo y con resguardos de partes móviles.","n":"Art. 361 Cap. 9 Dec 911/9*6","c":"CILINDROS Y APARATOS SOMETIDOS A PRESION"},{"t":"Registro de prueba hidraulica reglamentaria de los equipos","n":"Art. 369 Cap. 9 Dec 911/9*6","c":"CILINDROS Y APARATOS SOMETIDOS A PRESION"},{"t":"Las mangueras deben estar protegidas c/el paso de vehículos, contar con válvula de bloqueo con abrazaderas","n":"Art 355 Cap. 9 Dec. 311/96","c":"CILINDROS Y APARATOS SOMETIDOS A PRESION"},{"t":"Las mangueras para soldar deben poseer arrestallamas","n":"Art 355 Cap. 9 Dec. 311/96","c":"CILINDROS Y APARATOS SOMETIDOS A PRESION"},{"t":"¿Esiste Capacitación específica anual de Riesgos en Altura que incluya simulacro semenstral, con material audiovisual?","n":"Anexo I. Res. SRT 61/23","c":"MEDIDAS DE SEGURIDAD EN ALTURA"},{"t":"¿Existe Responsable Operativo Jerarquico en Trabajos en Altura, con Capacitación comprobable para los trabajos a cargo incluyendo conocimeinto para el rescate y autorescate?","n":"Anexo I. Res. SRT 61/23","c":"MEDIDAS DE SEGURIDAD EN ALTURA"},{"t":"¿Se dictan Charlas Diarias de Seguridad  de 5 minutos , a cargo del Responsable de la Tarea?","n":"Anexo I. Res. SRT 61/23","c":"MEDIDAS DE SEGURIDAD EN ALTURA"},{"t":"¿Existe Programa de Capacitación  para todos los Niveles de la Empresa sobre trabajos en Altura? (incluye: tiempo,objetivo,duración y contenido)","n":"Anexo I. Res. SRT 61/23","c":"MEDIDAS DE SEGURIDAD EN ALTURA"},{"t":"¿Se realizan Capacitación específica para opéradores de PEMP  y tareas de Izaje? (se debe registrar)","n":"Anexo III. Res. SRT 61/23","c":"MEDIDAS DE SEGURIDAD EN ALTURA"},{"t":"¿Se ejecuta Zona de exclusión por debajo de las tareas en altura  demarcada y señalizada?","n":"Anexo I. Res. SRT 61/23","c":"MEDIDAS DE SEGURIDAD EN ALTURA"},{"t":"¿Se realiza control de equipos anticaídas y EPP diario? ¿Se aplica el Uso Obligatorio de Mentoneras en casco? ¿Cuenta con cabo de vida doble para tareas que requieran cambios de posición?","n":"Anexo III. Res. SRT 61/23","c":"MEDIDAS DE SEGURIDAD EN ALTURA"},{"t":"¿Existe Cálculo y ejecución de los puntos de anclaje para trabajos en altura?","n":"Anexo I. Res. SRT 61/23","c":"MEDIDAS DE SEGURIDAD EN ALTURA"},{"t":"¿Se realiza Cálculo de estabilidad y carga máxima de estructuras auxiliares y temporarias?","n":"Anexo I. Res. SRT 61/23","c":"MEDIDAS DE SEGURIDAD EN ALTURA"},{"t":"¿Existe Procedimiento de Trabajo Seguro controlado y aprobado por la ART?","n":"Anexo I. Res. SRT 61/23","c":"MEDIDAS DE SEGURIDAD EN ALTURA"},{"t":"¿Se Implementa un Permiso de Trabajo Seguro diario con Capacitación?","n":"Anexo I. Res. SRT 61/23","c":"MEDIDAS DE SEGURIDAD EN ALTURA"},{"t":"¿Se dicta Semanalmente PTS con Capacitación?","n":"Anexo I. Res. SRT 61/23","c":"MEDIDAS DE SEGURIDAD EN ALTURA"},{"t":"¿Se verifican las Condiciones Meteorológicas antes de iniciar las tareas? (Suspención de tareas con vientos sup. a 40 km/h y entre 30 y40 km/h, define el Resp. HyS)","n":"Anexo I. Res. SRT 61/23","c":"MEDIDAS DE SEGURIDAD EN ALTURA"},{"t":"¿Se aplica la Medición con Anemómetro y Registro documentado?","n":"Anexo I. Res. SRT 61/23","c":"MEDIDAS DE SEGURIDAD EN ALTURA"},{"t":"¿Existe Plan de Rescate en Altura?","n":"Anexo I. Res. SRT 61/23","c":"MEDIDAS DE SEGURIDAD EN ALTURA"},{"t":"¿Se realizan ATS confeccionado por el Responsable de HyS identificando los Riesgos potenciales relacionados con las tareas en altura y desarrollando las soluciones que lo eliminen, firmado por los participantes?","n":"Anexo I. Res. SRT 61/23","c":"MEDIDAS DE SEGURIDAD EN ALTURA"},{"t":"¿Se colocan carteles con la leyenda “EQUIPO NO HABILITADO” y cuando se encuentre listo para su uso se coloca la leyenda “EQUIPO LIBRADO A USO”,","n":"Anexo I. Res. SRT 61/23","c":"MEDIDAS DE SEGURIDAD EN ALTURA"},{"t":"¿Se efectúan anclajes, conforme a las Planillas de Listas de Verificación de Equipos Operativos establecidas en el ANEXO III, formando parte del PTS y se deja  constancia en el legajo técnico de la obra?","n":"Anexo I. Res. SRT 61/23","c":"MEDIDAS DE SEGURIDAD EN ALTURA"},{"t":"¿los arneses de seguridad cuentan con un dispositivo antitrauma que permitan al trabajador adecuar las posturas corporales mientras se encuentra en suspensión por caída. Que contemplen los casos donde se pueda producir el síndrome de compresión o síndrome ortostático (Síndrome del Arnés), por compresión del sistema circulatorio asociado al tiempo del puesto postrauma?","n":"Anexo I. Res. SRT 61/23","c":"MEDIDAS DE SEGURIDAD EN ALTURA"},{"t":"¿Existen componentes certificados bajo norma nacional, esquema de diseño,cálculos de estabilidad, y verificación de carga máxima, confeccionado y rubricados por profesional matriculado con incumbencia?","n":"Anexo I. Res. SRT 61/23","c":"MEDIDAS DE SEGURIDAD EN ALTURA"},{"t":"¿Se respeta la condicón sobre que, las Líneas de vida para 2 trabajadores debe ser horizontal y 1 en Línea de vida vertical? (Deberá estar previsto desde la preconstrucción confeccionado y rubricados por profesional matriculado con incumbencia)","n":"Anexo I. Res. SRT 61/23","c":"MEDIDAS DE SEGURIDAD EN ALTURA"},{"t":"¿Existen sistemas anticaída compatible con riesgos presentes?¿Se protege las cuerdas de factores que puedan afectarlas?","n":"Anexo I. Res. SRT 61/23","c":"MEDIDAS DE SEGURIDAD EN ALTURA"},{"t":"¿Existen sistemas de retención para herramientas, insumos,accesorios etc.?¿Cuenta con cabo de vida doble para tareas que requieran cambios de posición?","n":"Anexo I. Res. SRT 61/23","c":"MEDIDAS DE SEGURIDAD EN ALTURA"},{"t":"¿Existen Planes de montaje y desmontaje de andamios (fijos,móviles,colgantes, voladizos), pantallas y/o estructura de redes, confeccionados y rubricados por profesional matriculado con incumbencia?","n":"Anexo I. Res. SRT 61/23","c":"MEDIDAS DE SEGURIDAD EN ALTURA"},{"t":"¿Poseen plataformas antideslizantes, señalización de carga máxima y protección en todas sus partes?¿Poseen cálculo del fabricante o cálculo confeccionados y rubricados por profesional matriculado con incumbencia?","n":"Anexo I. Res. SRT 61/23","c":"MEDIDAS DE SEGURIDAD EN ALTURA"},{"t":"¿Posee medios de acceso y salida seguro (incluyendo anclajes)?¿Se verifica diariamente los andamios móviles, reuedas con dispositivos de bloqueo de traslación y rotación?","n":"Anexo I. Res. SRT 61/23","c":"MEDIDAS DE SEGURIDAD EN ALTURA"},{"t":"Escaleras tipo burrito: ¿Cuentan con Barandas en sus tres lados expuestos y el acceso protegido por elemento móvil? . En borde losa: Se fijan para evitar desplazamientos laterales y asegurar estabilidad?","n":"Anexo I. Res. SRT 61/23","c":"MEDIDAS DE SEGURIDAD EN ALTURA"},{"t":"Caballetes: ¿Superan 1.5 mts de altura? ¿Se tiene en cuenta la carga y las plataformas de trabajo para la separación de 2 caballetes consecutivos, teniendo en cuanta que no puede superar en ningún caso los 2,5 mts?","n":"Anexo I. Res. SRT 61/23","c":"MEDIDAS DE SEGURIDAD EN ALTURA"},{"t":"Los trabajadores que se encuentren en puestos inaccesibles o alejados¿cuentan en forma permanente con un medio de comunicación apto con sus compañeros?","n":"Anexo I. Res. SRT 61/23","c":"MEDIDAS DE SEGURIDAD EN ALTURA"},{"t":"¿Todos los trabajadores utilizan arnés de seguridad anclados a un punto fijo seguro e independiente de la silleta y su estructura de soporte?¿Cuentan con la cantidad de anclajes necesarios para efectuar maniobras de rescate?","n":"Anexo I. Res. SRT 61/23","c":"MEDIDAS DE SEGURIDAD EN ALTURA"},{"t":"En todos los casos ¿Se utilizan descensores autobloqueantes acorde a normas y certificaciones vigentes nacionales, que incluyan un mecanismo con función antipánico?","n":"Anexo I. Res. SRT 61/23","c":"MEDIDAS DE SEGURIDAD EN ALTURA"},{"t":"¿Existe una cuadrilla de trabajo compuesta como mínimo de DOS (2) miembros, contando el trabajador silletero con asistencia permanente de un retén?","n":"Anexo I. Res. SRT 61/23","c":"MEDIDAS DE SEGURIDAD EN ALTURA"},{"t":"Antes del inicio de las tareas, dentro de los núcleos del ascensor y plenos ¿Se aseguran la inexistencia de elementos punzantes en el mismo? En caso de hierros salientes en espera ¿Se implementan protecciones tipo capuchón o similar?","n":"Cap. IX.Anexo I. Res. SRT 61/23","c":"TRABAJOS EN NÚCLEOS DE ASCENSORES Y PLENOS"},{"t":"¿Se prohíbe el uso del equipo elevador durante la realización de tareas dentro del pasadizo, debiendo asegurar los sistemas de bloqueo y parada para restringir su movilidad (etiquetado y consignación)?","n":"Cap. IX.Anexo I. Res. SRT 61/23","c":"TRABAJOS EN NÚCLEOS DE ASCENSORES Y PLENOS"},{"t":"¿Se prohibió el uso de la cabina de ascensor como andamio móvil/colgante para tareas de obra; Exceptuado para las tareas propias de montaje o desmontaje y mantenimiento del mismo, debiendo cumplir lo establecido para andamios colgantes?","n":"Cap. IX.Anexo I. Res. SRT 61/23","c":"TRABAJOS EN NÚCLEOS DE ASCENSORES Y PLENOS"},{"t":"¿Cuenta con cálculo rubricado por profesional matriculado con incumbencias para toda estructura de trabajo utilizado para tareas en pasadizo? (deberá quedar documentado en Legajo Técnico)","n":"Cap. IX.Anexo I. Res. SRT 61/23","c":"TRABAJOS EN NÚCLEOS DE ASCENSORES Y PLENOS"},{"t":"¿Existen pases de losa tapados con protecciones resistentes a cargas accidentales y que cubran toda la superficie del hueco estando perfectamente fijados? Además, ¿Están señalizados con cartelería y pintura en su superficie de modo de identificar la discontinuidad de la losa y evitar el tránsito sobre ella?","n":"Cap. IX.Anexo I. Res. SRT 61/23","c":"TRABAJOS EN NÚCLEOS DE ASCENSORES Y PLENOS"},{"t":"¿Se contemplan para los accesos a las cubiertas las medidas de prevención para garantizar la seguridad de los trabajadores?","n":"Cap. IX.Anexo I. Res. SRT 61/23","c":"TRABAJOS EN NÚCLEOS DE ASCENSORES Y PLENOS"},{"t":"¿Se cuenta con los elementos y/o sistemas previstos desde la preconstrucción?","n":"Cap. XII.Anexo I. Res. SRT 61/23","c":"GUINDOLAS, PANTALLAS CONTRA CAÍDA DE OBJETOS, ESTRUCTURA PARA REDES SALVAVIDAS, PLATAFORMAS EN VOLADIZO"},{"t":"¿Se dispone de cálculos de estabilidad y dimensionamiento realizado por profesional matriculado con incumbencia?","n":"Cap. XII.Anexo I. Res. SRT 61/23","c":"GUINDOLAS, PANTALLAS CONTRA CAÍDA DE OBJETOS, ESTRUCTURA PARA REDES SALVAVIDAS, PLATAFORMAS EN VOLADIZO"},{"t":"¿Cuenta con un acceso y egreso seguro de los trabajadores tanto para el montaje como para el desmontaje de las mismas?","n":"Cap. XII.Anexo I. Res. SRT 61/23","c":"GUINDOLAS, PANTALLAS CONTRA CAÍDA DE OBJETOS, ESTRUCTURA PARA REDES SALVAVIDAS, PLATAFORMAS EN VOLADIZO"},{"t":"El uso de los mismos estará destinado únicamente para la función para la cual fueron concebidos.","n":"Cap. XII.Anexo I. Res. SRT 61/23","c":"PLATAFORMAS ELEVADORAS MÓVILES DE PERSONAS (PEMP) Y EQUIPOS ANÁLOGOS - Condiciones para su Uso"},{"t":"Los mandos del chasis (nivel de suelo) sólo se utilizarán para situaciones de emergencia, rescate o ante inconvenientes mecánicos del mando de plataforma.","n":"Cap. XII.Anexo I. Res. SRT 61/23","c":"PLATAFORMAS ELEVADORAS MÓVILES DE PERSONAS (PEMP) Y EQUIPOS ANÁLOGOS - Condiciones para su Uso"},{"t":"Se evitará la realización de movimientos bruscos, evitando frenos repentinos y el efecto catapulta (pozos/desniveles).","n":"Cap. XII.Anexo I. Res. SRT 61/23","c":"PLATAFORMAS ELEVADORAS MÓVILES DE PERSONAS (PEMP) Y EQUIPOS ANÁLOGOS - Condiciones para su Uso"},{"t":"Queda prohibido el uso de elementos adicionales para ganar altura, como ser escaleras o tachos.","n":"Cap. XII.Anexo I. Res. SRT 61/23","c":"PLATAFORMAS ELEVADORAS MÓVILES DE PERSONAS (PEMP) Y EQUIPOS ANÁLOGOS - Condiciones para su Uso"},{"t":"No se permite la colocación de lonas o cualquiera elemento similar que incremente la acción del viento en la PEMP (riesgo de vuelco).","n":"Cap. XII.Anexo I. Res. SRT 61/23","c":"PLATAFORMAS ELEVADORAS MÓVILES DE PERSONAS (PEMP) Y EQUIPOS ANÁLOGOS - Condiciones para su Uso"},{"t":"Control del lugar de trabajo: el espacio de trabajo debe estar nivelado, libre de obstáculos y que las condiciones del terreno sean las adecuadas para soportar la carga máxima de los apoyos.","n":"Cap. XII.Anexo I. Res. SRT 61/23","c":"PLATAFORMAS ELEVADORAS MÓVILES DE PERSONAS (PEMP) Y EQUIPOS ANÁLOGOS - Condiciones para su Uso"},{"t":"Se deberá disponer de distancia de seguridad mínima equivalente a la altura de trabajo.","n":"Cap. XII.Anexo I. Res. SRT 61/23","c":"PLATAFORMAS ELEVADORAS MÓVILES DE PERSONAS (PEMP) Y EQUIPOS ANÁLOGOS - Condiciones para su Uso"},{"t":"Control general previo al arranque, incluyendo tareas de servicio y mantenimiento.","n":"Cap. XII.Anexo I. Res. SRT 61/23","c":"PLATAFORMAS ELEVADORAS MÓVILES DE PERSONAS (PEMP) Y EQUIPOS ANÁLOGOS - Condiciones para su Uso"},{"t":"Los trabajadores sobre plataforma deberán disponer de ropa de trabajo con bandas reflectivas y arnés de seguridad con doble cabo de vida con amortiguador vinculado a punto de anclaje dispuesto en plataforma (o según disponga el manual del fabricante).","n":"Cap. XII.Anexo I. Res. SRT 61/23","c":"PLATAFORMAS ELEVADORAS MÓVILES DE PERSONAS (PEMP) Y EQUIPOS ANÁLOGOS - Condiciones para su Uso"},{"t":"Nunca exceder los valores de carga y alcance indicados por el fabricante debiendo estar visibles en equipo.","n":"Cap. XII.Anexo I. Res. SRT 61/23","c":"PLATAFORMAS ELEVADORAS MÓVILES DE PERSONAS (PEMP) Y EQUIPOS ANÁLOGOS - Condiciones para su Uso"},{"t":"El equipo contará con: bloqueo de ruedas, sonido y luz intermitente de movimiento, control de nivel de inclinación máxima y bajada de emergencia.","n":"Cap. XII.Anexo I. Res. SRT 61/23","c":"PLATAFORMAS ELEVADORAS MÓVILES DE PERSONAS (PEMP) Y EQUIPOS ANÁLOGOS - Condiciones para su Uso"},{"t":"La plataforma de trabajo contará con barandas perimetrales y puerta de acceso con seguro.","n":"Cap. XII.Anexo I. Res. SRT 61/23","c":"PLATAFORMAS ELEVADORAS MÓVILES DE PERSONAS (PEMP) Y EQUIPOS ANÁLOGOS - Condiciones para su Uso"},{"t":"para emplear el equipo de Izaje ¿Posee la descripción de sus características, secuencia del montaje y desmontaje, maniobras operativas, manual de uso y medidas de seguridad redactadas y emitidas por el fabricante en castellano, el cual se encontrará incorporado al legajo técnico?","n":"Cap. III.Anexo I. Res. SRT 61/23","c":"MONTAJE DE MONTACARGAS, GUINCHE U OTROS EQUIPOS DE IZAJES FIJOS"},{"t":"Empresas que correspondan al PESE:                                                                                                                                                                                                                                                    Sin perjuicio de las exigencias complementarias emanadas del punto 2, apartado V del presente Anexo para empresas que correspondan al P.E.S.E. o similar, toda operación de montaje y desmontaje de los aparatos de izar se debe hacer bajo la supervisión directa del personal competente designado por el empleador acompañado por un A.T.S..","n":"Cap. III.Anexo I. Res. SRT 61/23","c":"MONTAJE DE MONTACARGAS, GUINCHE U OTROS EQUIPOS DE IZAJES FIJOS"},{"t":"Cuando la altura sea igual o superior a SEIS METROS (6 m) ¿Se incluye el cálculo y dimensionamiento estructural, verificación técnica preliminar y liberación efectiva al uso, emitidos por el profesional técnico a cargo del montaje y mantenimiento.","n":"Cap. III.Anexo I. Res. SRT 61/23","c":"MONTAJE DE MONTACARGAS, GUINCHE U OTROS EQUIPOS DE IZAJES FIJOS"},{"t":"Contrato de afiliación a la ART vigente y nómina del personal cubierto actualizada","n":"Ley 24.557","c":"DOCUMENTACIÓN Y LEGAJO"},{"t":"Relevamiento General de Riesgos Laborales (RGRL) presentado y actualizado","n":"Ley 19.587 - Res. SRT 463/09","c":"DOCUMENTACIÓN Y LEGAJO"},{"t":"Programa anual de prevención / plan de mejoras de HyS vigente","n":"Ley 19.587 - Dec. 351/79","c":"DOCUMENTACIÓN Y LEGAJO"},{"t":"Mapa o relevamiento de riesgos por puesto de trabajo actualizado","n":"Ley 19.587 - Dec. 351/79","c":"DOCUMENTACIÓN Y LEGAJO"},{"t":"Procedimientos de trabajo seguro escritos para las tareas críticas","n":"Ley 19.587 - Dec. 351/79","c":"DOCUMENTACIÓN Y LEGAJO"},{"t":"Libro / registro de visitas e indicaciones del Servicio de HyS al día","n":"Res. SRT 905/15","c":"DOCUMENTACIÓN Y LEGAJO"},{"t":"Cuenta con Servicio de Higiene y Seguridad con profesional habilitado y horas asignadas según dotación","n":"Dec. 351/79 - Res. SRT 905/15","c":"SERVICIO DE HYS Y MEDICINA DEL TRABAJO"},{"t":"Cuenta con Servicio de Medicina del Trabajo según dotación","n":"Dec. 351/79 - Res. SRT 905/15","c":"SERVICIO DE HYS Y MEDICINA DEL TRABAJO"},{"t":"Exámenes médicos preocupacionales y periódicos realizados según riesgos","n":"Res. SRT 37/10","c":"SERVICIO DE HYS Y MEDICINA DEL TRABAJO"},{"t":"Botiquín de primeros auxilios completo, señalizado y con control de vencimientos","n":"Dec. 351/79","c":"SERVICIO DE HYS Y MEDICINA DEL TRABAJO"},{"t":"Existe un plan anual de capacitación de acuerdo a los riesgos del establecimiento","n":"Cap. 21 Dec. 351/79","c":"CAPACITACIÓN"},{"t":"Registros de capacitación firmados por el personal (temario, fecha, duración, instructor)","n":"Cap. 21 Dec. 351/79","c":"CAPACITACIÓN"},{"t":"Capacitación en uso de extintores y plan de evacuación realizada","n":"Cap. 18 y 21 Dec. 351/79","c":"CAPACITACIÓN"},{"t":"Inducción de seguridad al personal ingresante y a contratistas","n":"Cap. 21 Dec. 351/79","c":"CAPACITACIÓN"},{"t":"Constancias de entrega de EPP completas y firmadas por cada trabajador","n":"Res. SRT 299/11","c":"ELEMENTOS DE PROTECCIÓN PERSONAL"},{"t":"EPP adecuados al riesgo, certificados y en buen estado","n":"Cap. 19 Dec. 351/79 - Res. SRT 299/11","c":"ELEMENTOS DE PROTECCIÓN PERSONAL"},{"t":"El personal utiliza correctamente los EPP en los puestos de trabajo","n":"Cap. 19 Dec. 351/79","c":"ELEMENTOS DE PROTECCIÓN PERSONAL"},{"t":"Protección auditiva en sectores con nivel sonoro superior al admitido","n":"Cap. 13 y 19 Dec. 351/79","c":"ELEMENTOS DE PROTECCIÓN PERSONAL"},{"t":"Protección respiratoria adecuada en sectores con contaminantes","n":"Cap. 9 y 19 Dec. 351/79","c":"ELEMENTOS DE PROTECCIÓN PERSONAL"},{"t":"Ropa de trabajo provista y adecuada a la tarea","n":"Cap. 19 Dec. 351/79","c":"ELEMENTOS DE PROTECCIÓN PERSONAL"},{"t":"Orden y limpieza general en sectores productivos","n":"Ley 19.587 - Dec. 351/79","c":"ORDEN, LIMPIEZA Y SERVICIOS"},{"t":"Pasillos y circulaciones libres de obstáculos y demarcados","n":"Cap. 5 y 12 Dec. 351/79","c":"ORDEN, LIMPIEZA Y SERVICIOS"},{"t":"Sanitarios suficientes según dotación, separados por sexo y en condiciones de higiene","n":"Cap. 5 Dec. 351/79","c":"ORDEN, LIMPIEZA Y SERVICIOS"},{"t":"Vestuarios con armarios individuales en condiciones adecuadas","n":"Cap. 5 Dec. 351/79","c":"ORDEN, LIMPIEZA Y SERVICIOS"},{"t":"Comedor / lugar de descanso en condiciones de higiene","n":"Cap. 5 Dec. 351/79","c":"ORDEN, LIMPIEZA Y SERVICIOS"},{"t":"Provisión de agua potable con análisis fisicoquímico y bacteriológico vigentes","n":"Cap. 6 Dec. 351/79","c":"ORDEN, LIMPIEZA Y SERVICIOS"},{"t":"Desagües industriales y residuos gestionados adecuadamente","n":"Cap. 7 Dec. 351/79","c":"ORDEN, LIMPIEZA Y SERVICIOS"},{"t":"Pisos, escaleras y barandas en buen estado y sin riesgo de caída","n":"Cap. 5 Dec. 351/79","c":"ORDEN, LIMPIEZA Y SERVICIOS"},{"t":"Estudio de carga de fuego realizado y actualizado","n":"Cap. 18 Dec. 351/79","c":"PREVENCIÓN Y PROTECCIÓN CONTRA INCENDIO"},{"t":"Extintores en cantidad y tipo adecuados al riesgo y a la superficie","n":"Cap. 18 Dec. 351/79","c":"PREVENCIÓN Y PROTECCIÓN CONTRA INCENDIO"},{"t":"Extintores con carga y control vigente, tarjeta y precinto","n":"Cap. 18 Dec. 351/79","c":"PREVENCIÓN Y PROTECCIÓN CONTRA INCENDIO"},{"t":"Extintores señalizados, accesibles y a la altura reglamentaria","n":"Cap. 18 Dec. 351/79","c":"PREVENCIÓN Y PROTECCIÓN CONTRA INCENDIO"},{"t":"Registro del control periódico del estado de los extintores","n":"Cap. 18 Dec. 351/79","c":"PREVENCIÓN Y PROTECCIÓN CONTRA INCENDIO"},{"t":"Medios de escape y salidas de emergencia señalizados, libres y con apertura hacia afuera","n":"Cap. 18 Dec. 351/79","c":"PREVENCIÓN Y PROTECCIÓN CONTRA INCENDIO"},{"t":"Iluminación de emergencia operativa","n":"Cap. 12 y 18 Dec. 351/79","c":"PREVENCIÓN Y PROTECCIÓN CONTRA INCENDIO"},{"t":"Plan de evacuación y planos de evacuación visibles en cada sector","n":"Cap. 18 Dec. 351/79","c":"PREVENCIÓN Y PROTECCIÓN CONTRA INCENDIO"},{"t":"Simulacro de evacuación realizado en el último año","n":"Cap. 18 Dec. 351/79","c":"PREVENCIÓN Y PROTECCIÓN CONTRA INCENDIO"},{"t":"Red de hidrantes / sistemas fijos operativos y con mantenimiento (si corresponde)","n":"Cap. 18 Dec. 351/79","c":"PREVENCIÓN Y PROTECCIÓN CONTRA INCENDIO"},{"t":"Almacenamiento de inflamables en lugar adecuado, ventilado y señalizado","n":"Cap. 18 Dec. 351/79","c":"PREVENCIÓN Y PROTECCIÓN CONTRA INCENDIO"},{"t":"Medición de puesta a tierra y continuidad de las masas vigente","n":"Res. SRT 900/15","c":"INSTALACIONES ELÉCTRICAS"},{"t":"Tableros con protección diferencial y termomagnética, cerrados y señalizados","n":"Cap. 14 Dec. 351/79","c":"INSTALACIONES ELÉCTRICAS"},{"t":"Tableros con contratapa, sin partes vivas expuestas","n":"Cap. 14 Dec. 351/79","c":"INSTALACIONES ELÉCTRICAS"},{"t":"Cables, fichas y prolongaciones en buen estado, sin empalmes precarios","n":"Cap. 14 Dec. 351/79","c":"INSTALACIONES ELÉCTRICAS"},{"t":"Instalación eléctrica embutida o canalizada según normas","n":"Cap. 14 Dec. 351/79","c":"INSTALACIONES ELÉCTRICAS"},{"t":"Procedimiento de bloqueo y etiquetado (LOTO) para mantenimiento","n":"Cap. 14 Dec. 351/79","c":"INSTALACIONES ELÉCTRICAS"},{"t":"Personal que realiza tareas eléctricas capacitado y autorizado","n":"Cap. 14 Dec. 351/79","c":"INSTALACIONES ELÉCTRICAS"},{"t":"Máquinas con protecciones en partes móviles y puntos de atrapamiento","n":"Cap. 15 Dec. 351/79","c":"MÁQUINAS Y HERRAMIENTAS"},{"t":"Paradas de emergencia accesibles y operativas","n":"Cap. 15 Dec. 351/79","c":"MÁQUINAS Y HERRAMIENTAS"},{"t":"Dispositivos de seguridad / enclavamientos sin anular","n":"Cap. 15 Dec. 351/79","c":"MÁQUINAS Y HERRAMIENTAS"},{"t":"Herramientas manuales y eléctricas en buen estado","n":"Cap. 15 Dec. 351/79","c":"MÁQUINAS Y HERRAMIENTAS"},{"t":"Registro de mantenimiento preventivo de máquinas","n":"Cap. 15 Dec. 351/79","c":"MÁQUINAS Y HERRAMIENTAS"},{"t":"Amoladoras con protector y disco adecuado a las RPM","n":"Cap. 15 Dec. 351/79","c":"MÁQUINAS Y HERRAMIENTAS"},{"t":"Equipos de soldadura en buen estado, con pantalla y ventilación adecuada","n":"Cap. 15 y 17 Dec. 351/79","c":"MÁQUINAS Y HERRAMIENTAS"},{"t":"Aparatos de izar con carga máxima admisible indicada en forma visible","n":"Cap. 16 Dec. 351/79","c":"APARATOS PARA IZAR Y AUTOELEVADORES"},{"t":"Inspección y certificación de aparatos de izar y accesorios (eslingas, ganchos, grilletes)","n":"Cap. 16 Dec. 351/79","c":"APARATOS PARA IZAR Y AUTOELEVADORES"},{"t":"Ganchos con traba de seguridad","n":"Cap. 16 Dec. 351/79","c":"APARATOS PARA IZAR Y AUTOELEVADORES"},{"t":"Autoelevadores con alarma de retroceso, luces, cinturón y protección del operador","n":"Cap. 16 Dec. 351/79","c":"APARATOS PARA IZAR Y AUTOELEVADORES"},{"t":"Operadores de autoelevadores y grúas capacitados y habilitados","n":"Cap. 16 y 21 Dec. 351/79","c":"APARATOS PARA IZAR Y AUTOELEVADORES"},{"t":"Checklist diario de autoelevadores / equipos de izaje","n":"Cap. 16 Dec. 351/79","c":"APARATOS PARA IZAR Y AUTOELEVADORES"},{"t":"Medición de iluminación vigente según protocolo","n":"Cap. 12 Dec. 351/79 - Res. SRT 84/12","c":"ILUMINACIÓN Y COLOR"},{"t":"Niveles de iluminación adecuados a la tarea","n":"Cap. 12 Dec. 351/79","c":"ILUMINACIÓN Y COLOR"},{"t":"Luminarias en buen estado y limpias","n":"Cap. 12 Dec. 351/79","c":"ILUMINACIÓN Y COLOR"},{"t":"Señalización de seguridad y colores de cañerías según normas","n":"Cap. 12 Dec. 351/79","c":"ILUMINACIÓN Y COLOR"},{"t":"Demarcación de sectores, pasillos y zonas de riesgo","n":"Cap. 12 Dec. 351/79","c":"ILUMINACIÓN Y COLOR"},{"t":"Medición de ruido vigente según protocolo","n":"Cap. 13 Dec. 351/79 - Res. SRT 85/12","c":"RUIDO Y VIBRACIONES"},{"t":"Sectores con ruido elevado señalizados con uso obligatorio de protección auditiva","n":"Cap. 13 Dec. 351/79","c":"RUIDO Y VIBRACIONES"},{"t":"Medidas de control de ruido en la fuente aplicadas cuando corresponde","n":"Cap. 13 Dec. 351/79","c":"RUIDO Y VIBRACIONES"},{"t":"Evaluación de vibraciones en equipos que lo requieran","n":"Cap. 13 Dec. 351/79 - Res. SRT 295/03","c":"RUIDO Y VIBRACIONES"},{"t":"Mediciones de contaminantes químicos en ambiente vigentes (si corresponde)","n":"Cap. 9 Dec. 351/79 - Res. SRT 295/03","c":"CONTAMINANTES, VENTILACIÓN Y CARGA TÉRMICA"},{"t":"Ventilación natural o forzada adecuada en los sectores de trabajo","n":"Cap. 11 Dec. 351/79","c":"CONTAMINANTES, VENTILACIÓN Y CARGA TÉRMICA"},{"t":"Extracción localizada en puntos de generación de humos, polvos o vapores","n":"Cap. 9 y 11 Dec. 351/79","c":"CONTAMINANTES, VENTILACIÓN Y CARGA TÉRMICA"},{"t":"Evaluación de carga térmica en sectores con fuentes de calor","n":"Cap. 8 Dec. 351/79 - Res. SRT 295/03","c":"CONTAMINANTES, VENTILACIÓN Y CARGA TÉRMICA"},{"t":"Hojas de seguridad (FDS) de todos los productos químicos disponibles en el sector","n":"Cap. 17 Dec. 351/79","c":"SUSTANCIAS PELIGROSAS Y RECIPIENTES A PRESIÓN"},{"t":"Productos químicos rotulados, almacenados según compatibilidad y con contención de derrames","n":"Cap. 17 Dec. 351/79","c":"SUSTANCIAS PELIGROSAS Y RECIPIENTES A PRESIÓN"},{"t":"Kit antiderrame disponible y personal capacitado en su uso","n":"Cap. 17 Dec. 351/79","c":"SUSTANCIAS PELIGROSAS Y RECIPIENTES A PRESIÓN"},{"t":"Cilindros de gases a presión sujetos, con capuchón y separados llenos / vacíos","n":"Cap. 16 y 17 Dec. 351/79","c":"SUSTANCIAS PELIGROSAS Y RECIPIENTES A PRESIÓN"},{"t":"Recipientes a presión (compresores, calderas) con prueba hidráulica y válvulas de seguridad vigentes","n":"Cap. 16 Dec. 351/79","c":"SUSTANCIAS PELIGROSAS Y RECIPIENTES A PRESIÓN"},{"t":"Evaluación ergonómica de puestos de trabajo realizada","n":"Res. SRT 886/15","c":"ERGONOMÍA"},{"t":"Medidas para levantamiento manual de cargas (ayudas mecánicas, límites de peso)","n":"Res. SRT 886/15","c":"ERGONOMÍA"},{"t":"Puestos de trabajo con posturas y alturas adecuadas","n":"Res. SRT 886/15","c":"ERGONOMÍA"},{"t":"Registro de accidentes e incidentes al día","n":"Cap. 22 Dec. 351/79","c":"ACCIDENTES Y ESTADÍSTICAS"},{"t":"Investigación de accidentes con causas y medidas correctivas","n":"Cap. 22 Dec. 351/79","c":"ACCIDENTES Y ESTADÍSTICAS"},{"t":"Estadísticas de siniestralidad (índices) actualizadas","n":"Cap. 22 Dec. 351/79","c":"ACCIDENTES Y ESTADÍSTICAS"},{"t":"Se observa un adecuado nivel de orden y limpieza en obra en general. Se destacan los caminos de circulación y la señalización de obra. Asimismo, se observa el uso adecuado de los EPP por parte del personal.","n":"Observación general","c":"Orden y limpieza"}];</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+{
+// ---------- Criterio igual al de la app ----------
+const COLORES = {
+  verde:    { nombre: 'Condición segura', hex: '#00C853', rgb: [0, 200, 83] },
+  amarillo: { nombre: 'Condición insegura', hex: '#FFD600', rgb: [255, 214, 0] },
+  naranja:  { nombre: 'Condición insegura - reiterada', hex: '#FF7A00', rgb: [255, 122, 0] },
+  rojo:     { nombre: 'Condición grave', hex: '#E30613', rgb: [227, 6, 19] },
+};
+const ORDEN = ['verde', 'amarillo', 'naranja', 'rojo'];
+const AZUL = [26, 58, 92];
+
+const $ = (id) => document.getElementById(id);
+const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const sinAcentos = (t) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+BANCO.forEach((b) => { b.k = sinAcentos(b.t + ' ' + b.c); });
+
+function hoy() {
+  const d = new Date();
+  return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+}
+
+// ---------- Estado + guardado en el dispositivo (IndexedDB) ----------
+let estado = { empresa: '', logo: null, obra: '', fecha: hoy(), autor: '', hallazgos: [] };
+
+const DB_NOMBRE = 'informe-fotografico-hys';
+function abrirDb() {
+  return new Promise((ok, mal) => {
+    try {
+      const r = indexedDB.open(DB_NOMBRE, 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('estado');
+      r.onsuccess = () => ok(r.result);
+      r.onerror = () => mal(r.error);
+    } catch (e) { mal(e); }
+  });
+}
+let timerGuardar = null;
+function guardar() {
+  clearTimeout(timerGuardar);
+  timerGuardar = setTimeout(async () => {
+    try {
+      const db = await abrirDb();
+      db.transaction('estado', 'readwrite').objectStore('estado').put(estado, 'actual');
+    } catch (e) { /* sin almacenamiento: sigue funcionando en memoria */ }
+  }, 400);
+}
+async function cargar() {
+  try {
+    const db = await abrirDb();
+    const v = await new Promise((ok) => {
+      const r = db.transaction('estado').objectStore('estado').get('actual');
+      r.onsuccess = () => ok(r.result);
+      r.onerror = () => ok(null);
+    });
+    if (v && typeof v === 'object') estado = Object.assign(estado, v);
+  } catch (e) { /* nada guardado */ }
+}
+
+// ---------- Datos del informe ----------
+const campos = ['empresa', 'obra', 'fecha', 'autor'];
+function pintarDatos() {
+  campos.forEach((c) => { $(c).value = estado[c] || ''; });
+  $('logoPrev').classList.toggle('hidden', !estado.logo);
+  $('btnQuitarLogo').classList.toggle('hidden', !estado.logo);
+  if (estado.logo) $('logoPrev').src = estado.logo.data;
+}
+campos.forEach((c) => $(c).addEventListener('input', () => { estado[c] = $(c).value; guardar(); }));
+$('btnLogo').addEventListener('click', () => $('inLogo').click());
+$('inLogo').addEventListener('change', async (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  estado.logo = await achicarImagen(f, 600, 'image/png');
+  e.target.value = '';
+  pintarDatos(); guardar();
+});
+$('btnQuitarLogo').addEventListener('click', () => { estado.logo = null; pintarDatos(); guardar(); });
+
+// ---------- Fotos: se achican para que el PDF no pese demasiado ----------
+function achicarImagen(archivo, maxLado, tipo) {
+  return new Promise((ok, mal) => {
+    const url = URL.createObjectURL(archivo);
+    const img = new Image();
+    img.onload = () => {
+      let w = img.naturalWidth, h = img.naturalHeight;
+      const k = Math.min(1, maxLado / Math.max(w, h));
+      w = Math.round(w * k); h = Math.round(h * k);
+      const cv = document.createElement('canvas');
+      cv.width = w; cv.height = h;
+      const cx = cv.getContext('2d');
+      if (tipo !== 'image/png') { cx.fillStyle = '#fff'; cx.fillRect(0, 0, w, h); }
+      cx.drawImage(img, 0, 0, w, h);
+      URL.revokeObjectURL(url);
+      ok({ data: cv.toDataURL(tipo || 'image/jpeg', 0.72), w, h });
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); mal(new Error('No se pudo leer la imagen')); };
+    img.src = url;
+  });
+}
+
+// ---------- Lista de hallazgos ----------
+function pintarLista() {
+  const hs = estado.hallazgos;
+  $('vacio').classList.toggle('hidden', hs.length > 0);
+  $('lista').innerHTML = hs.map((h, i) => `
+    <div class="hall" style="border-left-color:${COLORES[h.color].hex}">
+      <img src="${h.fotos[0] ? h.fotos[0].data : ''}" alt="">
+      <div>
+        <span class="chip" style="background:${COLORES[h.color].hex}">${esc(COLORES[h.color].nombre)}</span>
+        <div class="t">${i + 1}. ${esc(h.texto)}</div>
+        <div class="m">${h.fotos.length} foto(s) · ${esc(h.categoria)}</div>
+        <div class="acc">
+          <button type="button" class="btnSec" data-editar="${h.id}">Editar</button>
+          <button type="button" class="btnRojo" data-borrar="${h.id}">Borrar</button>
+        </div>
+      </div>
+    </div>`).join('');
+}
+$('lista').addEventListener('click', (e) => {
+  const ed = e.target.closest('[data-editar]');
+  const bo = e.target.closest('[data-borrar]');
+  if (ed) abrirModal(ed.dataset.editar);
+  if (bo) confirmar('¿Borrar este hallazgo?', 'Borrar', () => {
+    estado.hallazgos = estado.hallazgos.filter((h) => h.id !== bo.dataset.borrar);
+    pintarLista(); guardar();
+  });
+});
+
+// ---------- Confirmación propia (sin ventanas del navegador) ----------
+let accionConfirmar = null;
+function confirmar(texto, boton, fn) {
+  $('confTxt').textContent = texto;
+  $('confSi').textContent = boton;
+  accionConfirmar = fn;
+  $('confirma').classList.remove('hidden');
+}
+$('confNo').addEventListener('click', () => $('confirma').classList.add('hidden'));
+$('confSi').addEventListener('click', () => { $('confirma').classList.add('hidden'); if (accionConfirmar) accionConfirmar(); });
+
+// ---------- Formulario de hallazgo ----------
+let form = null; // { id, riesgo, manual, esManual, comentario, color, fotos }
+function abrirModal(id) {
+  const h = id ? estado.hallazgos.find((x) => x.id === id) : null;
+  form = h
+    ? { id: h.id, riesgo: h.esManual ? null : { t: h.texto, n: h.normativa, c: h.categoria }, esManual: h.esManual, manual: h.esManual ? h.texto : '', comentario: h.comentario || '', color: h.color, fotos: h.fotos.slice() }
+    : { id: null, riesgo: null, esManual: false, manual: '', comentario: '', color: 'naranja', fotos: [] };
+  $('tituloModal').textContent = h ? 'Editar hallazgo' : 'Nuevo hallazgo';
+  $('buscar').value = '';
+  $('manual').value = form.manual;
+  $('comentario').value = form.comentario;
+  $('errorModal').textContent = '';
+  pintarModal();
+  $('modal').classList.remove('hidden');
+  $('modal').scrollTop = 0;
+  document.body.style.overflow = 'hidden';
+}
+function cerrarModal() {
+  $('modal').classList.add('hidden');
+  document.body.style.overflow = '';
+}
+$('btnCerrar').addEventListener('click', cerrarModal);
+$('btnNuevo').addEventListener('click', () => abrirModal(null));
+
+function pintarModal() {
+  $('zonaBuscar').classList.toggle('hidden', form.esManual || !!form.riesgo);
+  $('zonaElegido').classList.toggle('hidden', form.esManual || !form.riesgo);
+  $('zonaManual').classList.toggle('hidden', !form.esManual);
+  if (form.riesgo) {
+    $('elegido').innerHTML = `${esc(form.riesgo.t)}<small>${esc(form.riesgo.n)} · ${esc(form.riesgo.c)}</small>`;
+  }
+  pintarResultados();
+  $('grav').innerHTML = ORDEN.map((c) => `
+    <button type="button" data-color="${c}" aria-pressed="${form.color === c}" style="background:${COLORES[c].hex}">${esc(COLORES[c].nombre)}</button>`).join('');
+  $('fotos').innerHTML = form.fotos.map((f, i) => `
+    <div><img src="${f.data}" alt="Foto ${i + 1}"><button type="button" data-quitar="${i}" aria-label="Quitar foto">✕</button></div>`).join('');
+}
+function pintarResultados() {
+  const q = sinAcentos($('buscar').value.trim());
+  if (!q) { $('res').innerHTML = ''; return; }
+  const palabras = q.split(/\s+/);
+  const r = BANCO.filter((b) => palabras.every((p) => b.k.includes(p))).slice(0, 30);
+  $('res').innerHTML = r.length
+    ? r.map((b) => `<button type="button" data-i="${BANCO.indexOf(b)}">${esc(b.t)}<small>${esc(b.n)} · ${esc(b.c)}</small></button>`).join('')
+    : '<p class="ayuda">Sin resultados. Probá otra palabra o escribilo vos.</p>';
+}
+$('buscar').addEventListener('input', pintarResultados);
+$('res').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-i]');
+  if (!b) return;
+  form.riesgo = BANCO[+b.dataset.i];
+  form.esManual = false;
+  pintarModal();
+});
+$('btnCambiar').addEventListener('click', () => { form.riesgo = null; pintarModal(); $('buscar').focus(); });
+$('btnManual').addEventListener('click', () => { form.esManual = true; form.riesgo = null; pintarModal(); $('manual').focus(); });
+$('btnVolverLista').addEventListener('click', () => { form.esManual = false; pintarModal(); });
+$('manual').addEventListener('input', () => { form.manual = $('manual').value; });
+$('comentario').addEventListener('input', () => { form.comentario = $('comentario').value; });
+$('grav').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-color]');
+  if (!b) return;
+  form.color = b.dataset.color;
+  pintarModal();
+});
+$('btnCamara').addEventListener('click', () => $('inCamara').click());
+$('btnGaleria').addEventListener('click', () => $('inGaleria').click());
+async function sumarFotos(e) {
+  const archivos = Array.from(e.target.files || []);
+  e.target.value = '';
+  for (const f of archivos) {
+    try { form.fotos.push(await achicarImagen(f, 1400, 'image/jpeg')); } catch (err) { $('errorModal').textContent = 'Una foto no se pudo leer.'; }
+  }
+  pintarModal();
+}
+$('inCamara').addEventListener('change', sumarFotos);
+$('inGaleria').addEventListener('change', sumarFotos);
+$('fotos').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-quitar]');
+  if (!b) return;
+  form.fotos.splice(+b.dataset.quitar, 1);
+  pintarModal();
+});
+$('btnGuardar').addEventListener('click', () => {
+  if (form.esManual && !form.manual.trim()) { $('errorModal').textContent = 'Escribí la observación.'; return; }
+  if (!form.esManual && !form.riesgo) { $('errorModal').textContent = 'Elegí un ítem de la lista o escribilo vos.'; return; }
+  if (form.fotos.length === 0) { $('errorModal').textContent = 'Sacá o elegí al menos una foto.'; return; }
+  const datos = form.esManual
+    ? { texto: form.manual.trim(), normativa: 'Observación manual', categoria: 'Otro', esManual: true }
+    : { texto: form.riesgo.t, normativa: form.riesgo.n, categoria: form.riesgo.c, esManual: false };
+  Object.assign(datos, { comentario: form.comentario.trim(), color: form.color, fotos: form.fotos });
+  if (form.id) {
+    estado.hallazgos = estado.hallazgos.map((h) => (h.id === form.id ? Object.assign({}, h, datos) : h));
+  } else {
+    estado.hallazgos.push(Object.assign({ id: String(Date.now()) }, datos));
+  }
+  pintarLista(); guardar(); cerrarModal();
+});
+
+// ---------- PDF (mismo formato que la app) ----------
+const limpiar = (t) => String(t || '').replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/[–—]/g, '-').replace(/[^\x00-\xFF]/g, '');
+
+function armarPdf() {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  const PW = 210, PH = 297, M = 12, AN = PW - 2 * M;
+  let y = M;
+
+  // Encabezado
+  const altoCab = 20;
+  if (estado.logo) {
+    const k = Math.min(45 / estado.logo.w, 18 / estado.logo.h);
+    doc.addImage(estado.logo.data, 'PNG', M, y, estado.logo.w * k, estado.logo.h * k);
+  } else if (estado.empresa) {
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.setTextColor(...AZUL);
+    doc.text(doc.splitTextToSize(limpiar(estado.empresa), 80), M, y + 7);
+  }
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(11); doc.setTextColor(...AZUL);
+  doc.text('AUDITORÍA FOTOGRÁFICA DE OBRA', PW - M, y + 6, { align: 'right' });
+  doc.text('Informe complementario de visita técnica', PW - M, y + 12, { align: 'right' });
+  y += altoCab;
+  doc.setDrawColor(...AZUL); doc.setLineWidth(1); doc.line(M, y, PW - M, y);
+  y += 7;
+
+  // Datos
+  doc.setFontSize(10); doc.setTextColor(34, 34, 34);
+  const dato = (et, val, x, ancho) => {
+    doc.setFont('helvetica', 'bold'); doc.text(et, x, y);
+    const w = doc.getTextWidth(et + ' ');
+    doc.setFont('helvetica', 'normal');
+    doc.text(doc.splitTextToSize(limpiar(val || '-'), ancho - w)[0], x + w, y);
+  };
+  dato('Obra:', estado.obra, M, AN / 2);
+  dato('Fecha:', estado.fecha, M + AN / 2, AN / 2);
+  y += 6;
+  if (estado.empresa && estado.logo) { dato('Empresa:', estado.empresa, M, AN / 2); }
+  if (estado.autor) { dato('Realizado por:', estado.autor, M + AN / 2, AN / 2); }
+  if ((estado.empresa && estado.logo) || estado.autor) y += 6;
+  y += 2;
+
+  // Filas: una por foto (igual que la app)
+  const W1 = AN * 0.25, W2 = AN * 0.35, W3 = AN * 0.40, P = 3;
+  let ilus = 1;
+  doc.setLineWidth(0.2); doc.setDrawColor(224, 224, 224);
+  estado.hallazgos.forEach((h) => {
+    const col = COLORES[h.color];
+    h.fotos.forEach((f, i) => {
+      // Medir texto
+      doc.setFontSize(9);
+      let lineas = [];
+      if (i === 0) {
+        doc.setFont('helvetica', 'bold');
+        lineas.push({ s: 'bold', c: [34, 34, 34], t: doc.splitTextToSize(limpiar(h.texto), W2 - 2 * P) });
+        doc.setFont('helvetica', 'normal');
+        if (h.comentario) lineas.push({ s: 'normal', c: [34, 34, 34], t: doc.splitTextToSize(limpiar(h.comentario), W2 - 2 * P) });
+        lineas.push({ s: 'italic', c: AZUL, t: doc.splitTextToSize(limpiar(h.normativa), W2 - 2 * P) });
+        lineas.push({ s: 'normal', c: [122, 153, 184], t: doc.splitTextToSize('Riesgo asociado: ' + limpiar(h.categoria), W2 - 2 * P) });
+      } else {
+        lineas.push({ s: 'italic', c: [122, 153, 184], t: ['(continuación del hallazgo anterior)'] });
+      }
+      const altoTexto = lineas.reduce((a, l) => a + l.t.length * 4 + 2, 0) + 2 * P;
+      const k = Math.min((W3 - 2 * P) / f.w, 105 / f.h);
+      const iw = f.w * k, ih = f.h * k;
+      const altoFila = Math.max(altoTexto, ih + 2 * P + 5, 24);
+
+      if (y + altoFila > PH - M - 8) { doc.addPage(); y = M; }
+
+      // Celda de gravedad
+      doc.setFillColor(...col.rgb); doc.rect(M, y, W1, altoFila, 'F');
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor(...AZUL);
+      doc.text(doc.splitTextToSize(col.nombre, W1 - 2 * P), M + P, y + P + 3);
+      // Texto
+      let ty = y + P + 3;
+      lineas.forEach((l) => {
+        doc.setFont('helvetica', l.s); doc.setFontSize(9); doc.setTextColor(...l.c);
+        doc.text(l.t, M + W1 + P, ty);
+        ty += l.t.length * 4 + 2;
+      });
+      // Foto
+      const ix = M + W1 + W2 + (W3 - iw) / 2;
+      doc.addImage(f.data, 'JPEG', ix, y + P, iw, ih);
+      doc.setFont('helvetica', 'italic'); doc.setFontSize(8); doc.setTextColor(85, 85, 85);
+      doc.text('Ilustración ' + ilus, M + W1 + W2 + W3 / 2, y + P + ih + 4, { align: 'center' });
+      ilus++;
+      // Bordes
+      doc.rect(M, y, AN, altoFila, 'S');
+      doc.line(M + W1 + W2, y, M + W1 + W2, y + altoFila);
+      y += altoFila;
+    });
+  });
+
+  // Referencias
+  if (y + 22 > PH - M - 8) { doc.addPage(); y = M; }
+  y += 8;
+  doc.setDrawColor(...AZUL); doc.setLineWidth(0.6); doc.line(M, y, PW - M, y);
+  y += 6;
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(34, 34, 34);
+  doc.text('REFERENCIAS:', M, y);
+  let rx = M + 24;
+  ORDEN.forEach((c) => {
+    doc.setFillColor(...COLORES[c].rgb); doc.rect(rx, y - 3, 3.5, 3.5, 'F');
+    doc.setFont('helvetica', 'normal');
+    doc.text(COLORES[c].nombre, rx + 5, y);
+    rx += 5 + doc.getTextWidth(COLORES[c].nombre) + 6;
+  });
+
+  // Números de página
+  const n = doc.getNumberOfPages();
+  for (let p = 1; p <= n; p++) {
+    doc.setPage(p);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(150, 150, 150);
+    doc.text(`Página ${p} de ${n}`, PW - M, PH - 6, { align: 'right' });
+  }
+  return doc;
+}
+
+function nombreArchivo() {
+  const base = `Informe fotografico ${estado.obra || ''} ${String(estado.fecha || '').replace(/\//g, '-')}`;
+  return base.replace(/[^\w\s\-áéíóúñÁÉÍÓÚÑ]/g, '').replace(/\s+/g, ' ').trim() + '.pdf';
+}
+
+function validar() {
+  if (!estado.obra.trim()) { $('estado').textContent = 'Completá la obra o establecimiento en el paso 1.'; $('obra').focus(); return false; }
+  if (estado.hallazgos.length === 0) { $('estado').textContent = 'Agregá al menos un hallazgo.'; return false; }
+  if (!window.jspdf) { $('estado').textContent = 'No se pudo cargar el generador de PDF. Revisá la conexión y recargá la página.'; return false; }
+  return true;
+}
+
+let ultimoPdf = null;
+$('btnPdf').addEventListener('click', () => {
+  if (!validar()) return;
+  $('estado').textContent = 'Generando PDF…';
+  setTimeout(() => {
+    try {
+      const doc = armarPdf();
+      const nombre = nombreArchivo();
+      doc.save(nombre);
+      ultimoPdf = new File([doc.output('blob')], nombre, { type: 'application/pdf' });
+      const puede = navigator.canShare && navigator.canShare({ files: [ultimoPdf] });
+      $('btnCompartir').classList.toggle('hidden', !puede);
+      $('estado').textContent = 'Listo: el PDF quedó en Descargas.';
+    } catch (err) {
+      $('estado').textContent = 'No se pudo generar el PDF: ' + err.message;
+    }
+  }, 50);
+});
+$('btnCompartir').addEventListener('click', async () => {
+  if (!ultimoPdf) return;
+  try { await navigator.share({ files: [ultimoPdf], title: ultimoPdf.name }); }
+  catch (e) { /* el usuario canceló */ }
+});
+$('btnReset').addEventListener('click', () => {
+  confirmar('¿Empezar un informe nuevo? Se borran los hallazgos de este informe (los datos de la empresa y el logo se mantienen).', 'Empezar nuevo', () => {
+    estado.hallazgos = []; estado.obra = ''; estado.fecha = hoy();
+    ultimoPdf = null; $('btnCompartir').classList.add('hidden'); $('estado').textContent = '';
+    pintarDatos(); pintarLista(); guardar();
+  });
+});
+
+// ---------- Inicio ----------
+cargar().then(() => { pintarDatos(); pintarLista(); });
+}
+</script>
+</body>
+</html>
