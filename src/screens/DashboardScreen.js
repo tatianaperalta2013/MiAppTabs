@@ -1,13 +1,28 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Alert, ActivityIndicator } from 'react-native';
 import * as MailComposer from 'expo-mail-composer';
-import { auth } from '../config/firebase';
+import { doc, getDoc } from 'firebase/firestore';
+import { auth, db } from '../config/firebase';
 import { useVisita } from '../context/VisitaContext';
 
 export default function DashboardScreen({ navigation }) {
   const email = auth.currentUser?.email || '';
   const visita = useVisita();
   const [enviando, setEnviando] = React.useState(false);
+  const [rol, setRol] = React.useState('usuario');
+
+  // Leer el rol para mostrar los botones de Reportes / Panel Admin
+  React.useEffect(() => {
+    const uid = auth.currentUser?.uid;
+    if (!uid) return;
+    getDoc(doc(db, 'usuarios', uid))
+      .then((snap) => {
+        if (snap.exists() && snap.data().rol) setRol(snap.data().rol);
+      })
+      .catch((e) => console.log('No se pudo leer el rol:', e));
+  }, []);
+
+  const esAdmin = rol === 'admin' || rol === 'premium';
 
   const modulos = [
     { nombre: 'Informe Fotográfico', pantalla: 'InformeFotografico', icono: '📷', clave: 'InformeFotografico' },
@@ -75,6 +90,17 @@ export default function DashboardScreen({ navigation }) {
         </TouchableOpacity>
       </View>
 
+      {esAdmin && (
+        <View style={styles.adminBox}>
+          <TouchableOpacity onPress={() => navigation.navigate('Reportes')} style={styles.btnReportes}>
+            <Text style={styles.btnReportesTxt}>📊 Reportes y dashboard</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => navigation.navigate('AdminDashboard')} style={styles.btnPanel}>
+            <Text style={styles.btnPanelTxt}>🛡️ Panel Admin (todas las auditorías)</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
       {visita.hayVisitaActiva && (
         <View style={styles.visitaBox}>
           <Text style={styles.visitaTitulo}>Visita en curso</Text>
@@ -126,6 +152,14 @@ export default function DashboardScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
+  adminBox: { marginBottom: 18, gap: 10 },
+  btnReportes: { backgroundColor: '#F4A836', borderRadius: 10, paddingVertical: 14, alignItems: 'center' },
+  btnReportesTxt: { color: '#1a3a5c', fontSize: 16, fontWeight: '700' },
+  btnPanel: {
+    borderRadius: 10, paddingVertical: 12, alignItems: 'center',
+    borderWidth: 1, borderColor: '#F4A836',
+  },
+  btnPanelTxt: { color: '#F4A836', fontSize: 14, fontWeight: '600' },
   container: { flex: 1, backgroundColor: '#1a3a5c' },
   titulo: { color: '#fff', fontSize: 26, fontWeight: '700', textAlign: 'center' },
   sub: { color: '#B5D4F4', fontSize: 13, textAlign: 'center', marginBottom: 4 },
