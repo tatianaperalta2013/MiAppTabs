@@ -21,6 +21,7 @@ const USUARIOS_REPORTE = [
 
 const TIPOS = {
   hys: { label: '📋 HyS', corto: 'HyS', color: '#378ADD' },
+  hys351: { label: '🏭 HyS 351/79', corto: '351/79', color: '#1ABC9C' },
   '5s': { label: '🧹 5S', corto: '5S', color: '#F4A836' },
   fotografico: { label: '📷 Fotográfico', corto: 'Foto', color: '#9B59B6' },
 };
@@ -216,8 +217,9 @@ export default function ReportesScreen() {
 
   // PASO C: cálculos para el dashboard
   const resumen = useMemo(() => {
-    const porTipo = { hys: 0, '5s': 0, fotografico: 0 };
+    const porTipo = { hys: 0, hys351: 0, '5s': 0, fotografico: 0 };
     const puntajesHyS = [];
+    const puntaje351 = [];
     const puntajes5S = [];
     const hallazgosPorColor = { rojo: 0, naranja: 0, amarillo: 0, verde: 0 };
     let totalHallazgos = 0;
@@ -229,15 +231,19 @@ export default function ReportesScreen() {
       if (porTipo[a.tipo] != null) porTipo[a.tipo]++;
 
       const km = claveMes(a.fechaVisita);
-      if (!porMes[km]) porMes[km] = { hys: 0, '5s': 0, fotografico: 0 };
+      if (!porMes[km]) porMes[km] = { hys: 0, hys351: 0, '5s': 0, fotografico: 0 };
       if (porMes[km][a.tipo] != null) porMes[km][a.tipo]++;
 
       const ko = normalizar(a.obraNormalizada || a.obra) || 'sin dirección';
-      if (!porObra[ko]) porObra[ko] = { obra: a.obra || 'Sin dirección', cantidad: 0, hys: [], s5: [], hallazgos: 0 };
+      if (!porObra[ko]) porObra[ko] = { obra: a.obra || 'Sin dirección', cantidad: 0, hys: [], h351: [], s5: [], hallazgos: 0 };
       porObra[ko].cantidad++;
 
       porUsuario[a.userId] = (porUsuario[a.userId] || 0) + 1;
 
+      if (a.tipo === 'hys351' && typeof a.puntaje === 'number') {
+        puntaje351.push(a.puntaje);
+        porObra[ko].h351.push(a.puntaje);
+      }
       if (a.tipo === 'hys' && typeof a.puntaje === 'number') {
         puntajesHyS.push(a.puntaje);
         porObra[ko].hys.push(a.puntaje);
@@ -260,16 +266,17 @@ export default function ReportesScreen() {
     const meses = Object.keys(porMes).sort().map((k) => ({
       clave: k,
       ...porMes[k],
-      total: porMes[k].hys + porMes[k]['5s'] + porMes[k].fotografico,
+      total: porMes[k].hys + porMes[k].hys351 + porMes[k]['5s'] + porMes[k].fotografico,
     }));
 
     const obras = Object.values(porObra)
-      .map((o) => ({ ...o, promHyS: promedio(o.hys), prom5S: promedio(o.s5) }))
+      .map((o) => ({ ...o, promHyS: promedio(o.hys), prom351: promedio(o.h351), prom5S: promedio(o.s5) }))
       .sort((a, b) => b.cantidad - a.cantidad);
 
     return {
       porTipo,
       promHyS: promedio(puntajesHyS),
+      prom351: promedio(puntaje351),
       prom5S: promedio(puntajes5S),
       hallazgosPorColor,
       totalHallazgos,
@@ -478,15 +485,24 @@ export default function ReportesScreen() {
       {/* ---------- TARJETAS ---------- */}
       <View style={styles.cardsRow}>
         <Tarjeta numero={filtradas.length} texto="Auditorías" color="#B5D4F4" />
-        <Tarjeta numero={resumen.porTipo.hys} texto="HyS" color={TIPOS.hys.color} />
-        <Tarjeta numero={resumen.porTipo['5s']} texto="5S" color={TIPOS['5s'].color} />
+        <Tarjeta numero={resumen.porTipo.hys} texto="HyS 911" color={TIPOS.hys.color} />
+        <Tarjeta numero={resumen.porTipo.hys351} texto="HyS 351" color={TIPOS.hys351.color} />
       </View>
       <View style={styles.cardsRow}>
+        <Tarjeta numero={resumen.porTipo['5s']} texto="5S" color={TIPOS['5s'].color} />
         <Tarjeta numero={resumen.porTipo.fotografico} texto="Fotográficos" color={TIPOS.fotografico.color} />
+        <Tarjeta numero={resumen.totalHallazgos} texto="Hallazgos" color="#E30613" />
+      </View>
+      <View style={styles.cardsRow}>
         <Tarjeta
           numero={resumen.promHyS != null ? `${resumen.promHyS}` : '-'}
-          texto="Prom. HyS"
+          texto="Prom. HyS 911"
           color={colorPuntaje(resumen.promHyS)}
+        />
+        <Tarjeta
+          numero={resumen.prom351 != null ? `${resumen.prom351}` : '-'}
+          texto="Prom. HyS 351"
+          color={colorPuntaje(resumen.prom351)}
         />
         <Tarjeta
           numero={resumen.prom5S != null ? `${resumen.prom5S}` : '-'}
@@ -514,7 +530,7 @@ export default function ReportesScreen() {
               <View key={m.clave} style={styles.barraFila}>
                 <Text style={styles.barraLabel}>{nombreMes(m.clave)}</Text>
                 <View style={styles.barraFondo}>
-                  {['hys', '5s', 'fotografico'].map((t) =>
+                  {['hys', 'hys351', '5s', 'fotografico'].map((t) =>
                     m[t] > 0 ? (
                       <View
                         key={t}
@@ -529,7 +545,7 @@ export default function ReportesScreen() {
           </View>
 
           {/* ---------- FALENCIAS ---------- */}
-          {(falencias.hys.top.length > 0 || falencias.s5.top.length > 0 || falencias.foto.top.length > 0) && (
+          {(falencias.hys.top.length > 0 || falencias.h351.top.length > 0 || falencias.s5.top.length > 0 || falencias.foto.top.length > 0) && (
             <Text style={styles.seccion}>🔎 Falencias más frecuentes</Text>
           )}
           {falencias.hys.top.length > 0 && (
@@ -539,6 +555,15 @@ export default function ReportesScreen() {
               color={TIPOS.hys.color}
               etiqueta="de las auditorías"
               extra={`Severidad: Leve ${falencias.hys.severidad.Leve} · Media ${falencias.hys.severidad.Media} · Grave ${falencias.hys.severidad.Grave}`}
+            />
+          )}
+          {falencias.h351.top.length > 0 && (
+            <BloqueFalencias
+              titulo={`🏭 HyS 351/79 (${falencias.cantidades.h351} auditorías)`}
+              datos={falencias.h351}
+              color={TIPOS.hys351.color}
+              etiqueta="de las auditorías"
+              extra={`Severidad: Leve ${falencias.h351.severidad.Leve} · Media ${falencias.h351.severidad.Media} · Grave ${falencias.h351.severidad.Grave}`}
             />
           )}
           {falencias.s5.top.length > 0 && (
@@ -605,6 +630,7 @@ export default function ReportesScreen() {
                 <Text style={[styles.tCelda, styles.tCab, { width: 170 }]}>Obra</Text>
                 <Text style={[styles.tCelda, styles.tCab, { width: 60 }]}>Cant.</Text>
                 <Text style={[styles.tCelda, styles.tCab, { width: 75 }]}>Prom HyS</Text>
+                <Text style={[styles.tCelda, styles.tCab, { width: 75 }]}>Prom 351</Text>
                 <Text style={[styles.tCelda, styles.tCab, { width: 70 }]}>Prom 5S</Text>
                 <Text style={[styles.tCelda, styles.tCab, { width: 75 }]}>Hallazgos</Text>
               </View>
@@ -614,6 +640,9 @@ export default function ReportesScreen() {
                   <Text style={[styles.tCelda, { width: 60 }]}>{o.cantidad}</Text>
                   <Text style={[styles.tCelda, { width: 75, color: colorPuntaje(o.promHyS) }]}>
                     {o.promHyS != null ? o.promHyS : '-'}
+                  </Text>
+                  <Text style={[styles.tCelda, { width: 75, color: colorPuntaje(o.prom351) }]}>
+                    {o.prom351 != null ? o.prom351 : '-'}
                   </Text>
                   <Text style={[styles.tCelda, { width: 70, color: colorPuntaje(o.prom5S) }]}>
                     {o.prom5S != null ? o.prom5S : '-'}

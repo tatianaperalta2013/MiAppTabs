@@ -6,6 +6,30 @@ import {
 import * as Print from 'expo-print';
 import * as MailComposer from 'expo-mail-composer';
 import { checklistHyS } from '../data/checklistHyS';
+import { checklistHyS351 } from '../data/checklistHyS351';
+
+// La misma pantalla sirve para las dos auditorías HyS.
+// Cuál se usa lo decide el parámetro "variante" que se pasa desde App.tsx.
+const VARIANTES = {
+  construccion: {
+    tipo: 'hys',
+    clave: 'AuditoriaHyS',
+    checklist: checklistHyS,
+    titulo: 'Auditoría HyS',
+    norma: 'Decreto 911/96 - Ley 19.587 - Res. 231/96',
+    tituloPdf: 'AUDITORÍA DE HIGIENE Y SEGURIDAD',
+    lugar: 'obra',
+  },
+  industria: {
+    tipo: 'hys351',
+    clave: 'AuditoriaHyS351',
+    checklist: checklistHyS351,
+    titulo: 'Auditoría HyS - Dec. 351/79',
+    norma: 'Decreto 351/79 - Ley 19.587 - Industria',
+    tituloPdf: 'AUDITORÍA DE HIGIENE Y SEGURIDAD - INDUSTRIA',
+    lugar: 'establecimiento',
+  },
+};
 import { LOGO_TOSUD_BASE64 } from '../data/logoBase64';
 import { useVisita } from '../context/VisitaContext';
 import { auth } from '../config/firebase';
@@ -26,7 +50,9 @@ function formatearFechaHoy() {
   return `${dia}/${mes}/${anio}`;
 }
 
-export default function AuditoriaHySScreen({ navigation }) {
+export default function AuditoriaHySScreen({ navigation, route }) {
+  const config = VARIANTES[route?.params?.variante] || VARIANTES.construccion;
+  const checklistActual = config.checklist;
   const visita = useVisita();
   const [etapa, setEtapa] = useState('datos'); // 'datos' o 'checklist'
   const [obra, setObra] = useState(visita.obra || '');
@@ -45,7 +71,7 @@ export default function AuditoriaHySScreen({ navigation }) {
 
   const revisarSiHayEnProgreso = async () => {
     try {
-      const encontrada = await buscarAuditoriaEnProgreso('hys');
+      const encontrada = await buscarAuditoriaEnProgreso(config.tipo);
       if (encontrada) {
         Alert.alert(
           'Auditoría sin terminar',
@@ -64,12 +90,12 @@ export default function AuditoriaHySScreen({ navigation }) {
     }
   };
 
-  // Mezcla el checklist guardado con la estructura ACTUAL de checklistHyS.
+  // Mezcla el checklist guardado con la estructura ACTUAL de checklistActual.
   // Esto evita que queden ids "fantasma" (de una versión vieja del checklist)
   // colgando en el estado, y asegura que todo ítem nuevo arranque en cumple:true.
   const mezclarConChecklistActual = (checklistGuardado) => {
     const base = {};
-    checklistHyS.forEach((cat) => {
+    checklistActual.forEach((cat) => {
       cat.items.forEach((item) => {
         base[item.id] = { cumple: true, descuento: 0 };
       });
@@ -114,11 +140,11 @@ export default function AuditoriaHySScreen({ navigation }) {
     }
 
     try {
-      const anterior = await buscarUltimaAuditoriaCompletaPorObra('hys', obra.trim());
+      const anterior = await buscarUltimaAuditoriaCompletaPorObra(config.tipo, obra.trim());
       if (anterior) {
         Alert.alert(
           'Auditoría anterior encontrada',
-          `Ya existe una auditoría HyS completa en "${obra}" (${anterior.fecha}). ¿Querés partir de esa como base?`,
+          `Ya existe una ${config.titulo} completa en "${obra}" (${anterior.fecha}). ¿Querés partir de esa como base?`,
           [
             { text: 'Empezar en blanco', style: 'cancel', onPress: () => arrancarChecklistNuevo() },
             { text: 'Partir de la anterior', onPress: () => arrancarChecklistDesdeAnterior(anterior) },
@@ -138,7 +164,7 @@ export default function AuditoriaHySScreen({ navigation }) {
     setEstadoItems(inicial);
 
     try {
-      const nuevoId = await crearAuditoriaEnProgreso('hys', obra, fecha);
+      const nuevoId = await crearAuditoriaEnProgreso(config.tipo, obra, fecha);
       setAuditoriaId(nuevoId);
     } catch (error) {
       console.log('Error creando auditoría en Firestore:', error);
@@ -152,7 +178,7 @@ export default function AuditoriaHySScreen({ navigation }) {
     setEstadoItems(mezclado);
 
     try {
-      const nuevoId = await crearAuditoriaEnProgreso('hys', obra, fecha);
+      const nuevoId = await crearAuditoriaEnProgreso(config.tipo, obra, fecha);
       setAuditoriaId(nuevoId);
       await actualizarProgresoAuditoria(nuevoId, mezclado, calcularPuntaje(mezclado));
     } catch (error) {
@@ -214,7 +240,7 @@ export default function AuditoriaHySScreen({ navigation }) {
   // directa desde 100, así un desvío grave pesa lo que realmente pesa.
   const calcularPuntaje = (items) => {
     let sumaDescuentos = 0;
-    checklistHyS.forEach((cat) => {
+    checklistActual.forEach((cat) => {
       cat.items.forEach((item) => {
         const it = items[item.id];
         if (!it || it.na) return;
@@ -234,7 +260,7 @@ export default function AuditoriaHySScreen({ navigation }) {
 
   const observaciones = [];
   let totalNA = 0;
-  checklistHyS.forEach((cat) => {
+  checklistActual.forEach((cat) => {
     cat.items.forEach((item) => {
       const estado = estadoItems[item.id];
       if (estado && estado.na) totalNA++;
@@ -244,7 +270,7 @@ export default function AuditoriaHySScreen({ navigation }) {
     });
   });
 
-  const totalItems = checklistHyS.reduce((acc, c) => acc + c.items.length, 0);
+  const totalItems = checklistActual.reduce((acc, c) => acc + c.items.length, 0);
   const totalNoCumple = observaciones.length;
   const puntaje = calcularPuntaje(estadoItems);
   const nivel = nivelCumplimiento(puntaje);
@@ -270,7 +296,7 @@ export default function AuditoriaHySScreen({ navigation }) {
         </ul>
       `;
 
-    const filasCategorias = checklistHyS.map((cat) => `
+    const filasCategorias = checklistActual.map((cat) => `
       <h3 style="color:#1a3a5c; font-size:13px; text-transform:uppercase; border-bottom:1px solid #F4A836; padding-bottom:4px; margin-top:18px;">
         ${cat.categoria}
       </h3>
@@ -305,15 +331,15 @@ export default function AuditoriaHySScreen({ navigation }) {
             <tr>
               <td style="width:180px;"><img src="data:image/png;base64,${LOGO_TOSUD_BASE64}" style="max-width:160px; max-height:60px;" /></td>
               <td style="text-align:right; font-size:14px; color:#1a3a5c;">
-                AUDITORÍA DE HIGIENE Y SEGURIDAD<br/>
-                Decreto 911/96 - Ley 19.587 - Res. 231/96
+                ${config.tituloPdf}<br/>
+                ${config.norma}
               </td>
             </tr>
           </table>
 
           <table style="width:100%; margin-bottom:16px; font-size:13px;">
             <tr>
-              <td style="width:50%;"><strong>Obra:</strong> ${obra}</td>
+              <td style="width:50%;"><strong>${config.lugar === 'obra' ? 'Obra' : 'Establecimiento'}:</strong> ${obra}</td>
               <td style="width:50%;"><strong>Fecha:</strong> ${fecha}</td>
             </tr>
           </table>
@@ -367,12 +393,12 @@ export default function AuditoriaHySScreen({ navigation }) {
       if (auditoriaId) {
         await marcarAuditoriaCompleta(auditoriaId, puntaje);
         try {
-          await subirPdfYGuardarUrl(auditoriaId, 'hys', uri);
+          await subirPdfYGuardarUrl(auditoriaId, config.tipo, uri);
         } catch (error) {
           console.log('Error subiendo PDF a Storage:', error);
         }
       }
-      await visita.registrarModuloCompletado('AuditoriaHyS', uri, `${puntaje}% cumplimiento`);
+      await visita.registrarModuloCompletado(config.clave, uri, `${puntaje}% cumplimiento`);
       navigation.navigate('Dashboard');
     } catch (error) {
       Alert.alert('Error', 'No se pudo generar el PDF');
@@ -394,19 +420,19 @@ export default function AuditoriaHySScreen({ navigation }) {
       const email = auth.currentUser?.email || '';
       await MailComposer.composeAsync({
         recipients: [email],
-        subject: `Auditoría HyS - ${obra} - ${fecha}`,
-        body: `Se adjunta el informe de Auditoría de Higiene y Seguridad correspondiente a la obra ${obra}, fecha ${fecha}.\n\n% de Cumplimiento: ${puntaje}% (${totalNoCumple} desvío(s) detectado(s), ${totalNA} N/A)`,
+        subject: `${config.titulo} - ${obra} - ${fecha}`,
+        body: `Se adjunta el informe de ${config.titulo} correspondiente a ${config.lugar === 'obra' ? 'la obra' : 'el establecimiento'} ${obra}, fecha ${fecha}.\n\n% de Cumplimiento: ${puntaje}% (${totalNoCumple} desvío(s) detectado(s), ${totalNA} N/A)`,
         attachments: [uri],
       });
       if (auditoriaId) {
         await marcarAuditoriaCompleta(auditoriaId, puntaje);
         try {
-          await subirPdfYGuardarUrl(auditoriaId, 'hys', uri);
+          await subirPdfYGuardarUrl(auditoriaId, config.tipo, uri);
         } catch (error) {
           console.log('Error subiendo PDF a Storage:', error);
         }
       }
-      await visita.registrarModuloCompletado('AuditoriaHyS', uri, `${puntaje}% cumplimiento`);
+      await visita.registrarModuloCompletado(config.clave, uri, `${puntaje}% cumplimiento`);
     } catch (error) {
       Alert.alert('Error', 'No se pudo generar o enviar el PDF');
     } finally {
@@ -426,12 +452,12 @@ export default function AuditoriaHySScreen({ navigation }) {
   if (etapa === 'datos') {
     return (
       <View style={styles.containerModulo}>
-        <Text style={styles.tituloModulo}>📋 Auditoría HyS</Text>
-        <Text style={styles.subModulo}>Decreto 911/96 - Ley 19.587 - Res. 231/96</Text>
+        <Text style={styles.tituloModulo}>{config.tipo === 'hys351' ? '🏭' : '📋'} {config.titulo}</Text>
+        <Text style={styles.subModulo}>{config.norma}</Text>
 
         <TextInput
           style={styles.inputModulo}
-          placeholder="Obra (dirección)"
+          placeholder={config.lugar === 'obra' ? 'Obra (dirección)' : 'Establecimiento (dirección)'}
           placeholderTextColor="#7a99b8"
           value={obra}
           onChangeText={setObra}
@@ -449,7 +475,7 @@ export default function AuditoriaHySScreen({ navigation }) {
         </TouchableOpacity>
 
         <Text style={styles.infoChecklist}>
-          {totalItems} ítems en {checklistHyS.length} categorías
+          {totalItems} ítems en {checklistActual.length} categorías
         </Text>
       </View>
     );
@@ -471,7 +497,7 @@ export default function AuditoriaHySScreen({ navigation }) {
           </Text>
         </View>
 
-        {checklistHyS.map((cat) => (
+        {checklistActual.map((cat) => (
           <View key={cat.categoria} style={{ marginBottom: 18 }}>
             <Text style={styles.categoriaTitulo}>{cat.categoria}</Text>
             {cat.items.map((item) => {

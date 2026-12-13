@@ -22,7 +22,8 @@ export type RootStackParamList = {
   AdminDashboard: undefined;
   MisAuditorias: undefined;
   InformeFotografico: undefined;
-  AuditoriaHyS: undefined;
+  AuditoriaHyS: { variante?: string } | undefined;
+  AuditoriaHyS351: { variante?: string } | undefined;
   Auditoria5S: undefined;
   ControlDocumental: undefined;
   Perfil: undefined;
@@ -55,7 +56,8 @@ export default function App() {
           <Stack.Screen name="AdminDashboard" component={AdminDashboardScreen} options={{ headerShown: false }} />
           <Stack.Screen name="MisAuditorias" component={MisAuditoriasScreen} options={{ title: 'Mis Auditorías' }} />
           <Stack.Screen name="InformeFotografico" component={InformeFotograficoScreen} options={{ title: 'Informe Fotográfico' }} />
-          <Stack.Screen name="AuditoriaHyS" component={AuditoriaHySScreen} options={{ title: 'Auditoría HyS' }} />
+          <Stack.Screen name="AuditoriaHyS" component={AuditoriaHySScreen} initialParams={{ variante: 'construccion' }} options={{ title: 'Auditoría HyS' }} />
+          <Stack.Screen name="AuditoriaHyS351" component={AuditoriaHySScreen} initialParams={{ variante: 'industria' }} options={{ title: 'Auditoría HyS - Dec. 351/79' }} />
           <Stack.Screen name="Auditoria5S" component={Auditoria5SScreen} options={{ title: 'Auditoría 5S' }} />
           <Stack.Screen name="ControlDocumental" component={ProximamenteScreen} options={{ title: 'Control Documental' }} />
           <Stack.Screen name="Perfil" component={PerfilScreen} options={{ title: 'Mi Perfil' }} />

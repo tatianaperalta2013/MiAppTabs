@@ -5,6 +5,7 @@ const VisitaContext = createContext(null);
 
 const NOMBRES_MODULOS = {
   AuditoriaHyS: 'Auditoría HyS',
+  AuditoriaHyS351: 'Auditoría HyS - Dec. 351/79',
   Auditoria5S: 'Auditoría 5S',
   InformeFotografico: 'Informe Fotográfico',
   ControlDocumental: 'Control Documental',

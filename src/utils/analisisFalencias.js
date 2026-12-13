@@ -1,14 +1,20 @@
 // Análisis de falencias: qué ítems fallan más seguido en HyS, 5S y en los hallazgos fotográficos.
 import { checklistHyS } from '../data/checklistHyS';
 import { checklist5S } from '../data/checklist5S';
+import { checklistHyS351 } from '../data/checklistHyS351';
 
 // Mapas id -> datos del ítem, armados una sola vez
-const ITEMS_HYS = {};
-checklistHyS.forEach((cat) => {
-  cat.items.forEach((item) => {
-    ITEMS_HYS[item.id] = { texto: item.texto, normativa: item.normativa || '', categoria: cat.categoria };
+function mapaHyS(checklist) {
+  const mapa = {};
+  checklist.forEach((cat) => {
+    cat.items.forEach((item) => {
+      mapa[item.id] = { texto: item.texto, normativa: item.normativa || '', categoria: cat.categoria };
+    });
   });
-});
+  return mapa;
+}
+const ITEMS_HYS = mapaHyS(checklistHyS);
+const ITEMS_HYS351 = mapaHyS(checklistHyS351);
 
 const ITEMS_5S = {};
 checklist5S.forEach((cat) => {
@@ -32,39 +38,54 @@ function ordenarYCortar(obj, max) {
     .slice(0, max);
 }
 
-// auditorias: lista ya filtrada (solo completas, sin repetidas, del período elegido)
-export function analizarFalencias(auditorias, max = 10) {
-  const hys = auditorias.filter((a) => a.tipo === 'hys');
-  const s5 = auditorias.filter((a) => a.tipo === '5s');
-  const foto = auditorias.filter((a) => a.tipo === 'fotografico');
+function aListaCategorias(obj) {
+  return Object.entries(obj)
+    .map(([nombre, veces]) => ({ nombre, veces }))
+    .sort((a, b) => b.veces - a.veces)
+    .slice(0, 8);
+}
 
-  // ---------- HyS ----------
-  const itemsHyS = {};
-  const catHyS = {};
-  const severidadHyS = { Leve: 0, Media: 0, Grave: 0 };
-  hys.forEach((a) => {
-    const lista = a.checklist || {};
-    Object.keys(ITEMS_HYS).forEach((id) => {
-      const it = lista[id];
+// Analiza una lista de auditorías HyS (cualquier variante) contra su mapa de ítems
+function analizarHyS(lista, mapaItems, max) {
+  const items = {};
+  const cats = {};
+  const severidad = { Leve: 0, Media: 0, Grave: 0 };
+  lista.forEach((a) => {
+    const checklist = a.checklist || {};
+    Object.keys(mapaItems).forEach((id) => {
+      const it = checklist[id];
       if (!it || it.na) return;
-      const info = ITEMS_HYS[id];
-      if (!itemsHyS[id]) {
-        itemsHyS[id] = { id, texto: info.texto, normativa: info.normativa, categoria: limpiarCategoria(info.categoria), veces: 0, evaluadas: 0, graves: 0 };
+      const info = mapaItems[id];
+      if (!items[id]) {
+        items[id] = { id, texto: info.texto, normativa: info.normativa, categoria: limpiarCategoria(info.categoria), veces: 0, evaluadas: 0, graves: 0 };
       }
-      itemsHyS[id].evaluadas++;
+      items[id].evaluadas++;
       if (it.cumple === false) {
-        itemsHyS[id].veces++;
+        items[id].veces++;
         const sev = SEVERIDAD[Math.abs(it.descuento || 2)] || 'Leve';
-        severidadHyS[sev]++;
-        if (sev === 'Grave') itemsHyS[id].graves++;
+        severidad[sev]++;
+        if (sev === 'Grave') items[id].graves++;
         const c = limpiarCategoria(info.categoria);
-        catHyS[c] = (catHyS[c] || 0) + 1;
+        cats[c] = (cats[c] || 0) + 1;
       }
     });
   });
-  Object.values(itemsHyS).forEach((x) => {
+  Object.values(items).forEach((x) => {
     x.porcentaje = x.evaluadas ? Math.round((x.veces / x.evaluadas) * 100) : 0;
   });
+  return { top: ordenarYCortar(items, max), categorias: aListaCategorias(cats), severidad };
+}
+
+// auditorias: lista ya filtrada (solo completas, sin repetidas, del período elegido)
+export function analizarFalencias(auditorias, max = 10) {
+  const hys = auditorias.filter((a) => a.tipo === 'hys');
+  const h351 = auditorias.filter((a) => a.tipo === 'hys351');
+  const s5 = auditorias.filter((a) => a.tipo === '5s');
+  const foto = auditorias.filter((a) => a.tipo === 'fotografico');
+
+  // ---------- HyS (911/96) y HyS Industria (351/79): mismo sistema ----------
+  const analisisHyS = analizarHyS(hys, ITEMS_HYS, max);
+  const analisis351 = analizarHyS(h351, ITEMS_HYS351, max);
 
   // ---------- 5S ----------
   const items5S = {};
@@ -130,8 +151,9 @@ export function analizarFalencias(auditorias, max = 10) {
       .slice(0, 8);
 
   return {
-    cantidades: { hys: hys.length, s5: s5.length, foto: foto.length },
-    hys: { top: ordenarYCortar(itemsHyS, max), categorias: aLista(catHyS), severidad: severidadHyS },
+    cantidades: { hys: hys.length, h351: h351.length, s5: s5.length, foto: foto.length },
+    hys: analisisHyS,
+    h351: analisis351,
     s5: { top: ordenarYCortar(items5S, max), categorias: aLista(cat5S) },
     foto: { top: ordenarYCortar(itemsFoto, max), categorias: aLista(catFoto) },
   };

@@ -27,6 +27,7 @@ export default function DashboardScreen({ navigation }) {
   const modulos = [
     { nombre: 'Informe Fotográfico', pantalla: 'InformeFotografico', icono: '📷', clave: 'InformeFotografico' },
     { nombre: 'Auditoría HyS', pantalla: 'AuditoriaHyS', icono: '📋', clave: 'AuditoriaHyS' },
+    { nombre: 'Auditoría HyS - Dec. 351/79', pantalla: 'AuditoriaHyS351', icono: '🏭', clave: 'AuditoriaHyS351' },
     { nombre: 'Auditoría 5S', pantalla: 'Auditoria5S', icono: '🧹', clave: 'Auditoria5S' },
     { nombre: 'Control Documental', pantalla: 'ControlDocumental', icono: '📁', clave: 'ControlDocumental' },
   ];

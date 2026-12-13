@@ -110,10 +110,12 @@ export function armarHtmlInforme(d) {
   <h2>Resumen</h2>
   <table class="kpis"><tr>
     ${tarjeta(totales.total, 'Auditorías', AZUL)}
-    ${tarjeta(resumen.porTipo.hys, 'HyS', TIPOS.hys.color)}
+    ${tarjeta(resumen.porTipo.hys, 'HyS 911', TIPOS.hys.color)}
+    ${tarjeta(resumen.porTipo.hys351, 'HyS 351', TIPOS.hys351.color)}
     ${tarjeta(resumen.porTipo['5s'], '5S', TIPOS['5s'].color)}
     ${tarjeta(resumen.porTipo.fotografico, 'Fotográficos', TIPOS.fotografico.color)}
-    ${tarjeta(resumen.promHyS != null ? resumen.promHyS : '-', 'Promedio HyS', colorPuntaje(resumen.promHyS))}
+    ${tarjeta(resumen.promHyS != null ? resumen.promHyS : '-', 'Prom. HyS 911', colorPuntaje(resumen.promHyS))}
+    ${tarjeta(resumen.prom351 != null ? resumen.prom351 : '-', 'Prom. HyS 351', colorPuntaje(resumen.prom351))}
     ${tarjeta(resumen.prom5S != null ? resumen.prom5S : '-', 'Promedio 5S', colorPuntaje(resumen.prom5S))}
     ${tarjeta(resumen.totalHallazgos, 'Hallazgos', '#9B59B6')}
   </tr></table>
@@ -129,16 +131,19 @@ export function armarHtmlInforme(d) {
     ${resumen.meses.map((m) => `
       <tr>
         <td class="cnom" style="width:18%">${esc(m.nombre)}</td>
-        <td><div class="barra">${['hys', '5s', 'fotografico'].map((t) => m[t] > 0 ? `<div style="width:${(m[t] / maxMes) * 100}%;background:${TIPOS[t].color}"></div>` : '').join('')}</div></td>
-        <td class="num" style="width:22%">${m.total} (HyS ${m.hys} · 5S ${m['5s']} · Foto ${m.fotografico})</td>
+        <td><div class="barra">${['hys', 'hys351', '5s', 'fotografico'].map((t) => m[t] > 0 ? `<div style="width:${(m[t] / maxMes) * 100}%;background:${TIPOS[t].color}"></div>` : '').join('')}</div></td>
+        <td class="num" style="width:26%">${m.total} (911: ${m.hys} · 351: ${m.hys351} · 5S ${m['5s']} · Foto ${m.fotografico})</td>
       </tr>`).join('')}
   </table>` : ''}
 
-  ${(falencias.hys.top.length || falencias.s5.top.length || falencias.foto.top.length) ? `
+  ${(falencias.hys.top.length || falencias.h351.top.length || falencias.s5.top.length || falencias.foto.top.length) ? `
   <h2>Falencias más frecuentes</h2>
   ${falencias.hys.top.length ? `
     <div class="meta">HyS — desvíos por severidad: Leve ${falencias.hys.severidad.Leve} · Media ${falencias.hys.severidad.Media} · <b style="color:#E30613">Grave ${falencias.hys.severidad.Grave}</b></div>` : ''}
-  ${tablaFalencias(`Auditoría HyS (${falencias.cantidades.hys} auditorías)`, falencias.hys, '% de auditorías', TIPOS.hys.color)}
+  ${tablaFalencias(`Auditoría HyS - Dec. 911/96 (${falencias.cantidades.hys} auditorías)`, falencias.hys, '% de auditorías', TIPOS.hys.color)}
+  ${falencias.h351.top.length ? `
+    <div class="meta">HyS 351/79 — desvíos por severidad: Leve ${falencias.h351.severidad.Leve} · Media ${falencias.h351.severidad.Media} · <b style="color:#E30613">Grave ${falencias.h351.severidad.Grave}</b></div>` : ''}
+  ${tablaFalencias(`Auditoría HyS Industria - Dec. 351/79 (${falencias.cantidades.h351} auditorías)`, falencias.h351, '% de auditorías', TIPOS.hys351.color)}
   ${tablaFalencias(`Auditoría 5S (${falencias.cantidades.s5} auditorías)`, falencias.s5, '% de auditorías', TIPOS['5s'].color)}
   ${tablaFalencias(`Informes fotográficos (${falencias.cantidades.foto} informes, sin condiciones seguras)`, falencias.foto, '% de informes', TIPOS.fotografico.color)}
   ` : ''}
@@ -162,12 +167,13 @@ export function armarHtmlInforme(d) {
   ${resumen.obras.length ? `
   <h2>Resumen por obra</h2>
   <table>
-    <tr><th>Obra</th><th style="width:10%">Cant.</th><th style="width:13%">Prom. HyS</th><th style="width:13%">Prom. 5S</th><th style="width:12%">Hallazgos</th></tr>
+    <tr><th>Obra</th><th style="width:10%">Cant.</th><th style="width:11%">Prom. HyS</th><th style="width:11%">Prom. 351</th><th style="width:13%">Prom. 5S</th><th style="width:12%">Hallazgos</th></tr>
     ${resumen.obras.map((o) => `
       <tr>
         <td>${esc(o.obra)}</td>
         <td class="num">${o.cantidad}</td>
         <td class="num" style="color:${colorPuntaje(o.promHyS)}">${o.promHyS != null ? o.promHyS : '-'}</td>
+        <td class="num" style="color:${colorPuntaje(o.prom351)}">${o.prom351 != null ? o.prom351 : '-'}</td>
         <td class="num" style="color:${colorPuntaje(o.prom5S)}">${o.prom5S != null ? o.prom5S : '-'}</td>
         <td class="num">${o.hallazgos || '-'}</td>
       </tr>`).join('')}

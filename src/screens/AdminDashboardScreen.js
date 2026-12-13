@@ -9,12 +9,14 @@ import { eliminarAuditoriaSinTerminar } from '../utils/auditoriasFirestore';
 
 const TIPO_LABEL = {
   hys: '📋 HyS',
+  hys351: '🏭 HyS 351/79',
   '5s': '🧹 5S',
   fotografico: '📷 Fotográfico',
 };
 
 const TIPO_COLOR = {
   hys: '#378ADD',
+  hys351: '#1ABC9C',
   '5s': '#F4A836',
   fotografico: '#9B59B6',
 };
@@ -164,7 +166,7 @@ export default function AdminDashboardScreen({ navigation }) {
 
       <Text style={styles.filtroTitulo}>Tipo</Text>
       <View style={styles.filtrosRow}>
-        {['todos', 'hys', '5s', 'fotografico'].map((t) => (
+        {['todos', 'hys', 'hys351', '5s', 'fotografico'].map((t) => (
           <TouchableOpacity
             key={t}
             style={[styles.filtroBtn, filtroTipo === t && styles.filtroBtnActivo]}
