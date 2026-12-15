@@ -76,12 +76,39 @@ function analizarHyS(lista, mapaItems, max) {
   return { top: ordenarYCortar(items, max), categorias: aListaCategorias(cats), severidad };
 }
 
+// Hallazgos de informes fotográficos (app o web): qué se repite más
+function analizarFotos(lista, max) {
+  const items = {};
+  const cats = {};
+  lista.forEach((a) => {
+    const vistos = new Set();
+    (Array.isArray(a.hallazgos) ? a.hallazgos : []).forEach((h) => {
+      if (h.color === 'verde') return;
+      const clave = (h.texto || '').trim().toLowerCase();
+      if (!clave) return;
+      if (!items[clave]) {
+        items[clave] = { id: clave, texto: h.texto, normativa: h.normativa || '', categoria: limpiarCategoria(h.categoria), veces: 0, enInformes: 0, graves: 0 };
+      }
+      items[clave].veces++;
+      if (h.color === 'rojo') items[clave].graves++;
+      if (!vistos.has(clave)) { items[clave].enInformes++; vistos.add(clave); }
+      const c = limpiarCategoria(h.categoria);
+      cats[c] = (cats[c] || 0) + 1;
+    });
+  });
+  Object.values(items).forEach((x) => {
+    x.porcentaje = lista.length ? Math.round((x.enInformes / lista.length) * 100) : 0;
+  });
+  return { top: ordenarYCortar(items, max), categorias: aListaCategorias(cats) };
+}
+
 // auditorias: lista ya filtrada (solo completas, sin repetidas, del período elegido)
 export function analizarFalencias(auditorias, max = 10) {
   const hys = auditorias.filter((a) => a.tipo === 'hys');
   const h351 = auditorias.filter((a) => a.tipo === 'hys351');
   const s5 = auditorias.filter((a) => a.tipo === '5s');
   const foto = auditorias.filter((a) => a.tipo === 'fotografico');
+  const web = auditorias.filter((a) => a.tipo === 'web');
 
   // ---------- HyS (911/96) y HyS Industria (351/79): mismo sistema ----------
   const analisisHyS = analizarHyS(hys, ITEMS_HYS, max);
@@ -110,39 +137,9 @@ export function analizarFalencias(auditorias, max = 10) {
     x.porcentaje = x.evaluadas ? Math.round((x.veces / x.evaluadas) * 100) : 0;
   });
 
-  // ---------- Fotográfico (se excluyen las condiciones seguras/verdes) ----------
-  const itemsFoto = {};
-  const catFoto = {};
-  foto.forEach((a) => {
-    const vistosEnEsta = new Set();
-    (Array.isArray(a.hallazgos) ? a.hallazgos : []).forEach((h) => {
-      if (h.color === 'verde') return;
-      const clave = (h.texto || '').trim().toLowerCase();
-      if (!clave) return;
-      if (!itemsFoto[clave]) {
-        itemsFoto[clave] = {
-          id: clave,
-          texto: h.texto,
-          normativa: h.normativa || '',
-          categoria: limpiarCategoria(h.categoria),
-          veces: 0,
-          enInformes: 0,
-          graves: 0,
-        };
-      }
-      itemsFoto[clave].veces++;
-      if (h.color === 'rojo') itemsFoto[clave].graves++;
-      if (!vistosEnEsta.has(clave)) {
-        itemsFoto[clave].enInformes++;
-        vistosEnEsta.add(clave);
-      }
-      const c = limpiarCategoria(h.categoria);
-      catFoto[c] = (catFoto[c] || 0) + 1;
-    });
-  });
-  Object.values(itemsFoto).forEach((x) => {
-    x.porcentaje = foto.length ? Math.round((x.enInformes / foto.length) * 100) : 0;
-  });
+  // ---------- Fotográfico y web (se excluyen las condiciones seguras/verdes) ----------
+  const analisisFoto = analizarFotos(foto, max);
+  const analisisWeb = analizarFotos(web, max);
 
   const aLista = (obj) =>
     Object.entries(obj)
@@ -151,10 +148,11 @@ export function analizarFalencias(auditorias, max = 10) {
       .slice(0, 8);
 
   return {
-    cantidades: { hys: hys.length, h351: h351.length, s5: s5.length, foto: foto.length },
+    cantidades: { hys: hys.length, h351: h351.length, s5: s5.length, foto: foto.length, web: web.length },
     hys: analisisHyS,
     h351: analisis351,
     s5: { top: ordenarYCortar(items5S, max), categorias: aLista(cat5S) },
-    foto: { top: ordenarYCortar(itemsFoto, max), categorias: aLista(catFoto) },
+    foto: analisisFoto,
+    web: analisisWeb,
   };
 }

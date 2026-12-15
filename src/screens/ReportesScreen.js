@@ -24,6 +24,7 @@ const TIPOS = {
   hys351: { label: '🏭 HyS 351/79', corto: '351/79', color: '#1ABC9C' },
   '5s': { label: '🧹 5S', corto: '5S', color: '#F4A836' },
   fotografico: { label: '📷 Fotográfico', corto: 'Foto', color: '#9B59B6' },
+  web: { label: '🌐 Informes web', corto: 'Web', color: '#2E86AB' },
 };
 
 const COLORES_HALLAZGO = {
@@ -115,6 +116,7 @@ export default function ReportesScreen() {
   const [hastaTxt, setHastaTxt] = useState('');
   const [filtroTipo, setFiltroTipo] = useState('todos');
   const [filtroUsuario, setFiltroUsuario] = useState('todos');
+  const [filtroEmpresa, setFiltroEmpresa] = useState('todas');
 
   // Oferta de descarga: aparece cada vez que se cambia lo que se quiere ver
   const [ofrecerPdf, setOfrecerPdf] = useState(false);
@@ -130,6 +132,31 @@ export default function ReportesScreen() {
     try {
       const snap = await getDocs(collection(db, 'auditorias'));
       const lista = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+
+      // Informes fotográficos hechos desde la página web (sin usuario)
+      try {
+        const snapWeb = await getDocs(collection(db, 'informesWeb'));
+        snapWeb.docs.forEach((d) => {
+          const w = d.data();
+          lista.push({
+            id: 'web_' + d.id,
+            tipo: 'web',
+            estado: 'completa',
+            obra: w.obra,
+            obraNormalizada: w.obraNormalizada,
+            fecha: w.fecha,
+            hallazgos: Array.isArray(w.hallazgos) ? w.hallazgos : [],
+            cantidadHallazgos: w.cantidadHallazgos || 0,
+            autorWeb: nombrePropio(w.autor) || 'Sin nombre',
+            empresa: (w.empresa || '').trim() || 'Sin empresa',
+            informeId: w.informeId,
+            creadoEn: w.creadoEn,
+            actualizadoEn: w.creadoEn,
+          });
+        });
+      } catch (errWeb) {
+        console.log('No se pudieron leer los informes web:', errWeb);
+      }
       setTodas(lista);
 
       const uids = [...new Set(lista.map((a) => a.userId).filter(Boolean))];
@@ -167,7 +194,7 @@ export default function ReportesScreen() {
     const porClave = {};
 
     todas.forEach((a) => {
-      if (permitidos.length > 0 && !permitidos.includes(emails[a.userId])) return;
+      if (a.tipo !== 'web' && permitidos.length > 0 && !permitidos.includes(emails[a.userId])) return;
       if (a.estado !== 'completa') {
         sinTerminar++;
         return;
@@ -180,7 +207,10 @@ export default function ReportesScreen() {
         momento: aMillis(a.actualizadoEn) || aMillis(a.creadoEn),
       };
       // Misma auditoría = mismo tipo + mismo lugar + misma fecha. Queda la última (la de hora más tardía).
-      const clave = `${a.tipo}|${normalizar(a.obraNormalizada || a.obra)}|${formatearFecha(fechaVisita)}`;
+      // En los informes web: el mismo informe descargado dos veces cuenta una sola vez.
+      const clave = a.tipo === 'web'
+        ? `web|${a.informeId || a.id}`
+        : `${a.tipo}|${normalizar(a.obraNormalizada || a.obra)}|${formatearFecha(fechaVisita)}`;
       if (!porClave[clave] || item.momento > porClave[clave].momento) {
         porClave[clave] = item;
       }
@@ -189,18 +219,28 @@ export default function ReportesScreen() {
     const validas = Object.values(porClave);
     const completas = todas.filter((a) =>
       a.estado === 'completa' &&
-      (permitidos.length === 0 || permitidos.includes(emails[a.userId]))
+      (a.tipo === 'web' || permitidos.length === 0 || permitidos.includes(emails[a.userId]))
     ).length;
 
     return { validas, sinTerminar, repetidas: completas - validas.length };
   }, [todas, emails]);
 
   // Nombre del auditor. Si una persona tiene dos cuentas con el mismo nombre, se cuentan juntas.
-  const auditorDe = (uid) => nombres[uid] || (uid ? uid.substring(0, 8) : '-');
+  const auditorDe = (a) => {
+    if (a.tipo === 'web') return a.autorWeb;
+    return nombres[a.userId] || (a.userId ? a.userId.substring(0, 8) : '-');
+  };
+  const empresaDe = (a) => (a.tipo === 'web' ? a.empresa : 'Internas (app)');
+
+  // empresas presentes (para el filtro): las de los informes web + las internas
+  const empresasDisponibles = useMemo(
+    () => [...new Set(limpieza.validas.map(empresaDe))].sort(),
+    [limpieza]
+  );
 
   // auditores que aparecen en los datos válidos (para el filtro)
   const usuariosDisponibles = useMemo(
-    () => [...new Set(limpieza.validas.map((a) => auditorDe(a.userId)))].sort(),
+    () => [...new Set(limpieza.validas.map((a) => auditorDe(a)))].sort(),
     [limpieza, nombres]
   );
 
@@ -219,17 +259,18 @@ export default function ReportesScreen() {
     return limpieza.validas
       .filter((a) => {
         if (filtroTipo !== 'todos' && a.tipo !== filtroTipo) return false;
-        if (filtroUsuario !== 'todos' && auditorDe(a.userId) !== filtroUsuario) return false;
+        if (filtroUsuario !== 'todos' && auditorDe(a) !== filtroUsuario) return false;
+        if (filtroEmpresa !== 'todas' && empresaDe(a) !== filtroEmpresa) return false;
         if (desde && a.fechaVisita < desde) return false;
         if (hasta && a.fechaVisita > hasta) return false;
         return true;
       })
       .sort((x, y) => y.fechaVisita - x.fechaVisita || y.momento - x.momento);
-  }, [limpieza, periodo, mesActual, desdeTxt, hastaTxt, filtroTipo, filtroUsuario, nombres]);
+  }, [limpieza, periodo, mesActual, desdeTxt, hastaTxt, filtroTipo, filtroUsuario, filtroEmpresa, nombres]);
 
   // PASO C: cálculos para el dashboard
   const resumen = useMemo(() => {
-    const porTipo = { hys: 0, hys351: 0, '5s': 0, fotografico: 0 };
+    const porTipo = { hys: 0, hys351: 0, '5s': 0, fotografico: 0, web: 0 };
     const puntajesHyS = [];
     const puntaje351 = [];
     const puntajes5S = [];
@@ -243,14 +284,14 @@ export default function ReportesScreen() {
       if (porTipo[a.tipo] != null) porTipo[a.tipo]++;
 
       const km = claveMes(a.fechaVisita);
-      if (!porMes[km]) porMes[km] = { hys: 0, hys351: 0, '5s': 0, fotografico: 0 };
+      if (!porMes[km]) porMes[km] = { hys: 0, hys351: 0, '5s': 0, fotografico: 0, web: 0 };
       if (porMes[km][a.tipo] != null) porMes[km][a.tipo]++;
 
       const ko = normalizar(a.obraNormalizada || a.obra) || 'sin dirección';
       if (!porObra[ko]) porObra[ko] = { obra: a.obra || 'Sin dirección', cantidad: 0, hys: [], h351: [], s5: [], hallazgos: 0 };
       porObra[ko].cantidad++;
 
-      const aud = auditorDe(a.userId);
+      const aud = auditorDe(a);
       porUsuario[aud] = (porUsuario[aud] || 0) + 1;
 
       if (a.tipo === 'hys351' && typeof a.puntaje === 'number') {
@@ -265,7 +306,7 @@ export default function ReportesScreen() {
         puntajes5S.push(a.puntaje);
         porObra[ko].s5.push(a.puntaje);
       }
-      if (a.tipo === 'fotografico') {
+      if (a.tipo === 'fotografico' || a.tipo === 'web') {
         const lista = Array.isArray(a.hallazgos) ? a.hallazgos : [];
         const cant = lista.length || a.cantidadHallazgos || 0;
         totalHallazgos += cant;
@@ -279,7 +320,7 @@ export default function ReportesScreen() {
     const meses = Object.keys(porMes).sort().map((k) => ({
       clave: k,
       ...porMes[k],
-      total: porMes[k].hys + porMes[k].hys351 + porMes[k]['5s'] + porMes[k].fotografico,
+      total: porMes[k].hys + porMes[k].hys351 + porMes[k]['5s'] + porMes[k].fotografico + porMes[k].web,
     }));
 
     const obras = Object.values(porObra)
@@ -309,7 +350,7 @@ export default function ReportesScreen() {
       return;
     }
     setOfrecerPdf(true);
-  }, [periodo, mesActual, desdeTxt, hastaTxt, filtroTipo, filtroUsuario]);
+  }, [periodo, mesActual, desdeTxt, hastaTxt, filtroTipo, filtroUsuario, filtroEmpresa]);
 
   const descargarPdf = async () => {
     setGenerandoPdf(true);
@@ -319,14 +360,15 @@ export default function ReportesScreen() {
       const detalle = filtradas.map((a) => ({
         ...a,
         fechaTexto: formatearFecha(a.fechaVisita),
-        resultado: a.tipo === 'fotografico'
+        auditor: auditorDe(a) + (a.tipo === 'web' ? ` (${a.empresa})` : ''),
+        resultado: (a.tipo === 'fotografico' || a.tipo === 'web')
           ? `${(Array.isArray(a.hallazgos) ? a.hallazgos.length : 0) || a.cantidadHallazgos || 0} hallazgos`
           : typeof a.puntaje === 'number' ? `${a.puntaje}/100` : '-',
       }));
       await descargarInformePdf(
         {
           periodo: textoPeriodo(),
-          filtros: { tipo: nombreTipo, auditor: nombreAuditor },
+          filtros: { tipo: nombreTipo, auditor: nombreAuditor, empresa: filtroEmpresa === 'todas' ? 'Todas' : filtroEmpresa },
           emitidoPor: auth.currentUser?.email || '',
           totales: { total: filtradas.length },
           resumen: {
@@ -441,6 +483,18 @@ export default function ReportesScreen() {
         ))}
       </View>
 
+      {empresasDisponibles.length > 1 && (
+        <>
+          <Text style={styles.filtroTitulo}>Empresa</Text>
+          <View style={styles.filtrosRow}>
+            <Chip activo={filtroEmpresa === 'todas'} texto="Todas" onPress={() => setFiltroEmpresa('todas')} />
+            {empresasDisponibles.map((e) => (
+              <Chip key={e} activo={filtroEmpresa === e} texto={`🏢 ${e}`} onPress={() => setFiltroEmpresa(e)} />
+            ))}
+          </View>
+        </>
+      )}
+
       {usuariosDisponibles.length > 1 && (
         <>
           <Text style={styles.filtroTitulo}>Auditor</Text>
@@ -504,7 +558,7 @@ export default function ReportesScreen() {
       <View style={styles.cardsRow}>
         <Tarjeta numero={resumen.porTipo['5s']} texto="5S" color={TIPOS['5s'].color} />
         <Tarjeta numero={resumen.porTipo.fotografico} texto="Fotográficos" color={TIPOS.fotografico.color} />
-        <Tarjeta numero={resumen.totalHallazgos} texto="Hallazgos" color="#E30613" />
+        <Tarjeta numero={resumen.porTipo.web} texto="Informes web" color={TIPOS.web.color} />
       </View>
       <View style={styles.cardsRow}>
         <Tarjeta
@@ -543,7 +597,7 @@ export default function ReportesScreen() {
               <View key={m.clave} style={styles.barraFila}>
                 <Text style={styles.barraLabel}>{nombreMes(m.clave)}</Text>
                 <View style={styles.barraFondo}>
-                  {['hys', 'hys351', '5s', 'fotografico'].map((t) =>
+                  {['hys', 'hys351', '5s', 'fotografico', 'web'].map((t) =>
                     m[t] > 0 ? (
                       <View
                         key={t}
@@ -558,7 +612,7 @@ export default function ReportesScreen() {
           </View>
 
           {/* ---------- FALENCIAS ---------- */}
-          {(falencias.hys.top.length > 0 || falencias.h351.top.length > 0 || falencias.s5.top.length > 0 || falencias.foto.top.length > 0) && (
+          {(falencias.hys.top.length > 0 || falencias.h351.top.length > 0 || falencias.web.top.length > 0 || falencias.s5.top.length > 0 || falencias.foto.top.length > 0) && (
             <Text style={styles.seccion}>🔎 Falencias más frecuentes</Text>
           )}
           {falencias.hys.top.length > 0 && (
@@ -596,8 +650,17 @@ export default function ReportesScreen() {
             />
           )}
 
+          {falencias.web.top.length > 0 && (
+            <BloqueFalencias
+              titulo={`🌐 Informes web (${falencias.cantidades.web} informes)`}
+              datos={falencias.web}
+              color={TIPOS.web.color}
+              etiqueta="de los informes"
+            />
+          )}
+
           {/* ---------- HALLAZGOS ---------- */}
-          {resumen.porTipo.fotografico > 0 && (
+          {(resumen.porTipo.fotografico > 0 || resumen.porTipo.web > 0) && (
             <>
               <Text style={styles.seccion}>Hallazgos ({resumen.totalHallazgos})</Text>
               <View style={styles.bloque}>
@@ -678,7 +741,8 @@ export default function ReportesScreen() {
                 <Text style={[styles.tCelda, styles.tCab, { width: 75 }]}>Resultado</Text>
               </View>
               {filtradas.map((a, i) => {
-                const resultado = a.tipo === 'fotografico'
+                const esFoto = a.tipo === 'fotografico' || a.tipo === 'web';
+                const resultado = esFoto
                   ? `${(Array.isArray(a.hallazgos) ? a.hallazgos.length : 0) || a.cantidadHallazgos || 0} hall.`
                   : typeof a.puntaje === 'number' ? `${a.puntaje}/100` : '-';
                 return (
@@ -689,13 +753,13 @@ export default function ReportesScreen() {
                     </Text>
                     <Text style={[styles.tCelda, { width: 160 }]} numberOfLines={2}>{a.obra || '-'}</Text>
                     <Text style={[styles.tCelda, { width: 100 }]} numberOfLines={1}>
-                      {nombres[a.userId] || '-'}
+                      {auditorDe(a)}
                     </Text>
                     <Text
                       style={[
                         styles.tCelda,
                         { width: 75 },
-                        a.tipo !== 'fotografico' && { color: colorPuntaje(a.puntaje) },
+                        !esFoto && { color: colorPuntaje(a.puntaje) },
                       ]}
                     >
                       {resultado}

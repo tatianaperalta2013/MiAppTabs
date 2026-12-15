@@ -49,7 +49,7 @@ header.top p{margin:6px 0 0;color:#b5d4f4;font-size:15px}
   <section class="paso">
     <h2>1. Datos del informe</h2>
     <p class="ayuda">Aparecen en el encabezado del PDF.</p>
-    <label for="empresa">Empresa / estudio</label>
+    <label for="empresa">Empresa *</label>
     <input id="empresa" placeholder="Ej: Constructora del Sur">
     <label>Logo (opcional)</label>
     <div class="logoBox">
@@ -58,7 +58,7 @@ header.top p{margin:6px 0 0;color:#b5d4f4;font-size:15px}
       <button type="button" class="btnRojo hidden" id="btnQuitarLogo">Quitar</button>
       <input type="file" id="inLogo" accept="image/*" class="hidden">
     </div>
-    <label for="obra">Obra / establecimiento (dirección)</label>
+    <label for="obra">Obra / establecimiento (dirección) *</label>
     <input id="obra" placeholder="Ej: Av. San Martín 1234">
     <div class="fila2">
       <div><label for="fecha">Fecha</label><input id="fecha" placeholder="dd/mm/aaaa" inputmode="numeric"></div>
@@ -89,6 +89,7 @@ header.top p{margin:6px 0 0;color:#b5d4f4;font-size:15px}
 <style>
 .estado{font-size:14px;color:var(--mu);text-align:center;margin:8px 0 0;min-height:1.5em}
 .acciones{display:grid;gap:10px}
+.aviso{font-size:13px;color:var(--mu);background:#f3f6f9;border-radius:10px;padding:10px 12px;margin:12px 0 0}
 </style>
 
   <section class="paso">
@@ -100,6 +101,7 @@ header.top p{margin:6px 0 0;color:#b5d4f4;font-size:15px}
       <button type="button" class="btnRojo" id="btnReset">Empezar un informe nuevo</button>
     </div>
     <p class="estado" id="estado"></p>
+    <p class="aviso">Al descargar, una copia de los datos del informe (<b>sin las fotos</b>) se envía al equipo de Higiene y Seguridad que te pasó este link, para estadísticas.</p>
   </section>
 
   <p style="text-align:center;color:var(--mu);font-size:13px;margin:8px 0 30px">Los datos se guardan solo en este dispositivo hasta que empieces un informe nuevo.</p>
@@ -544,6 +546,7 @@ function nombreArchivo() {
 }
 
 function validar() {
+  if (!estado.empresa.trim()) { $('estado').textContent = 'Completá la empresa en el paso 1.'; $('empresa').focus(); return false; }
   if (!estado.obra.trim()) { $('estado').textContent = 'Completá la obra o establecimiento en el paso 1.'; $('obra').focus(); return false; }
   if (estado.hallazgos.length === 0) { $('estado').textContent = 'Agregá al menos un hallazgo.'; return false; }
   if (!window.jspdf) { $('estado').textContent = 'No se pudo cargar el generador de PDF. Revisá la conexión y recargá la página.'; return false; }
@@ -563,6 +566,11 @@ $('btnPdf').addEventListener('click', () => {
       const puede = navigator.canShare && navigator.canShare({ files: [ultimoPdf] });
       $('btnCompartir').classList.toggle('hidden', !puede);
       $('estado').textContent = 'Listo: el PDF quedó en Descargas.';
+      enviarDatos(armarDatos()).then((ok) => {
+        $('estado').textContent = ok
+          ? 'Listo: el PDF quedó en Descargas y los datos se enviaron.'
+          : 'Listo: el PDF quedó en Descargas. Los datos se van a enviar cuando haya conexión.';
+      });
     } catch (err) {
       $('estado').textContent = 'No se pudo generar el PDF: ' + err.message;
     }
@@ -575,14 +583,86 @@ $('btnCompartir').addEventListener('click', async () => {
 });
 $('btnReset').addEventListener('click', () => {
   confirmar('¿Empezar un informe nuevo? Se borran los hallazgos de este informe (los datos de la empresa y el logo se mantienen).', 'Empezar nuevo', () => {
-    estado.hallazgos = []; estado.obra = ''; estado.fecha = hoy();
+    estado.hallazgos = []; estado.obra = ''; estado.fecha = hoy(); estado.informeId = nuevoId();
     ultimoPdf = null; $('btnCompartir').classList.add('hidden'); $('estado').textContent = '';
     pintarDatos(); pintarLista(); guardar();
   });
 });
 
+// ---------- Envío de datos (sin fotos) a la base de datos del equipo de HyS ----------
+const FIRESTORE_URL = 'https://firestore.googleapis.com/v1/projects/audithys/databases/(default)/documents/informesWeb?key=AIzaSyDfd9J7-R5pC6kUF3R_5249pAqsZfR0dOY';
+
+function aValor(v) {
+  if (v === null || v === undefined) return { nullValue: null };
+  if (v instanceof Date) return { timestampValue: v.toISOString() };
+  if (Array.isArray(v)) return { arrayValue: { values: v.map(aValor) } };
+  if (typeof v === 'number') return Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
+  if (typeof v === 'boolean') return { booleanValue: v };
+  if (typeof v === 'object') {
+    const fields = {};
+    Object.keys(v).forEach((k) => { fields[k] = aValor(v[k]); });
+    return { mapValue: { fields } };
+  }
+  return { stringValue: String(v) };
+}
+
+function nuevoId() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+}
+
+function armarDatos() {
+  const corta = (t, n) => String(t || '').trim().slice(0, n);
+  return {
+    origen: 'web',
+    version: 1,
+    informeId: estado.informeId || (estado.informeId = nuevoId()),
+    empresa: corta(estado.empresa, 200),
+    obra: corta(estado.obra, 300),
+    obraNormalizada: corta(estado.obra, 300).toLowerCase().replace(/\s+/g, ' '),
+    fecha: corta(estado.fecha, 20),
+    autor: corta(estado.autor, 150),
+    cantidadHallazgos: estado.hallazgos.length,
+    hallazgos: estado.hallazgos.slice(0, 300).map((h) => ({
+      texto: corta(h.texto, 1000),
+      normativa: corta(h.normativa, 300),
+      categoria: corta(h.categoria, 200),
+      color: h.color,
+      comentario: corta(h.comentario, 1000),
+      cantidadFotos: h.fotos.length,
+    })),
+    creadoEn: new Date(),
+  };
+}
+
+async function enviarUno(datos) {
+  const r = await fetch(FIRESTORE_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ fields: aValor(datos).mapValue.fields }),
+  });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+}
+
+// Manda el informe actual y los que hayan quedado pendientes (por ejemplo, sin señal)
+async function enviarDatos(datos) {
+  estado.pendientes = (estado.pendientes || []).concat(datos ? [datos] : []);
+  guardar();
+  const quedan = [];
+  for (const d of estado.pendientes) {
+    try { await enviarUno(Object.assign({}, d, { creadoEn: new Date(d.creadoEn) })); }
+    catch (e) { quedan.push(d); }
+  }
+  estado.pendientes = quedan;
+  guardar();
+  return quedan.length === 0;
+}
+
 // ---------- Inicio ----------
-cargar().then(() => { pintarDatos(); pintarLista(); });
+cargar().then(() => {
+  if (!estado.informeId) { estado.informeId = nuevoId(); guardar(); }
+  pintarDatos(); pintarLista();
+  if (estado.pendientes && estado.pendientes.length) enviarDatos(null);
+});
 }
 </script>
 </body>

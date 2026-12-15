@@ -1,0 +1,43 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Función auxiliar: ¿el usuario logueado es admin o premium?
+    function esAdmin() {
+      return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.rol in ['admin', 'premium'];
+    }
+
+    // Colección "usuarios"
+    match /usuarios/{userId} {
+      // Cada usuario puede leer y escribir SOLO su propio documento
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+      // Admin y premium pueden leer todos los usuarios (para ver nombres en el panel)
+      allow read: if request.auth != null && esAdmin();
+    }
+
+    // Colección "auditorias"
+    match /auditorias/{auditoriaId} {
+      // Cada usuario puede leer y escribir SOLO sus propias auditorías
+      allow read, write: if request.auth != null && request.auth.uid == resource.data.userId;
+      // Para CREAR una auditoría nueva, el userId debe ser el propio uid
+      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId;
+      // Admin y premium pueden leer todas las auditorías
+      allow read: if request.auth != null && esAdmin();
+    }
+
+    // Colección "informesWeb": informes fotográficos de la página web (sin usuario)
+    match /informesWeb/{informeId} {
+      // Cualquiera puede ENVIAR un informe nuevo, solo con estos campos y tamaños
+      allow create: if request.resource.data.origen == 'web'
+        && request.resource.data.keys().hasOnly(['origen', 'version', 'informeId', 'empresa', 'obra',
+             'obraNormalizada', 'fecha', 'autor', 'cantidadHallazgos', 'hallazgos', 'creadoEn'])
+        && request.resource.data.empresa is string && request.resource.data.empresa.size() <= 200
+        && request.resource.data.obra is string && request.resource.data.obra.size() <= 300
+        && request.resource.data.hallazgos is list && request.resource.data.hallazgos.size() <= 300;
+      // Solo admin y premium pueden LEER. Nadie puede modificar ni borrar desde afuera.
+      allow read: if request.auth != null && esAdmin();
+      allow update, delete: if false;
+    }
+  }
+}

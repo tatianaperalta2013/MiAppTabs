@@ -100,7 +100,7 @@ export function armarHtmlInforme(d) {
       <h1>Informe de Gestión HyS</h1>
       <div class="meta">
         <b>Período:</b> ${esc(periodo)}<br>
-        <b>Tipo:</b> ${esc(filtros.tipo)} &nbsp;·&nbsp; <b>Auditor:</b> ${esc(filtros.auditor)}<br>
+        <b>Tipo:</b> ${esc(filtros.tipo)} &nbsp;·&nbsp; <b>Empresa:</b> ${esc(filtros.empresa || 'Todas')} &nbsp;·&nbsp; <b>Auditor:</b> ${esc(filtros.auditor)}<br>
         <b>Emitido:</b> ${emitido} &nbsp;·&nbsp; <b>Por:</b> ${esc(emitidoPor)}
       </div>
     </div>
@@ -114,6 +114,7 @@ export function armarHtmlInforme(d) {
     ${tarjeta(resumen.porTipo.hys351, 'HyS 351', TIPOS.hys351.color)}
     ${tarjeta(resumen.porTipo['5s'], '5S', TIPOS['5s'].color)}
     ${tarjeta(resumen.porTipo.fotografico, 'Fotográficos', TIPOS.fotografico.color)}
+    ${tarjeta(resumen.porTipo.web, 'Informes web', TIPOS.web.color)}
     ${tarjeta(resumen.promHyS != null ? resumen.promHyS : '-', 'Prom. HyS 911', colorPuntaje(resumen.promHyS))}
     ${tarjeta(resumen.prom351 != null ? resumen.prom351 : '-', 'Prom. HyS 351', colorPuntaje(resumen.prom351))}
     ${tarjeta(resumen.prom5S != null ? resumen.prom5S : '-', 'Promedio 5S', colorPuntaje(resumen.prom5S))}
@@ -131,12 +132,12 @@ export function armarHtmlInforme(d) {
     ${resumen.meses.map((m) => `
       <tr>
         <td class="cnom" style="width:18%">${esc(m.nombre)}</td>
-        <td><div class="barra">${['hys', 'hys351', '5s', 'fotografico'].map((t) => m[t] > 0 ? `<div style="width:${(m[t] / maxMes) * 100}%;background:${TIPOS[t].color}"></div>` : '').join('')}</div></td>
-        <td class="num" style="width:26%">${m.total} (911: ${m.hys} · 351: ${m.hys351} · 5S ${m['5s']} · Foto ${m.fotografico})</td>
+        <td><div class="barra">${['hys', 'hys351', '5s', 'fotografico', 'web'].map((t) => m[t] > 0 ? `<div style="width:${(m[t] / maxMes) * 100}%;background:${TIPOS[t].color}"></div>` : '').join('')}</div></td>
+        <td class="num" style="width:26%">${m.total} (911: ${m.hys} · 351: ${m.hys351} · 5S ${m['5s']} · Foto ${m.fotografico} · Web ${m.web})</td>
       </tr>`).join('')}
   </table>` : ''}
 
-  ${(falencias.hys.top.length || falencias.h351.top.length || falencias.s5.top.length || falencias.foto.top.length) ? `
+  ${(falencias.hys.top.length || falencias.h351.top.length || falencias.web.top.length || falencias.s5.top.length || falencias.foto.top.length) ? `
   <h2>Falencias más frecuentes</h2>
   ${falencias.hys.top.length ? `
     <div class="meta">HyS — desvíos por severidad: Leve ${falencias.hys.severidad.Leve} · Media ${falencias.hys.severidad.Media} · <b style="color:#E30613">Grave ${falencias.hys.severidad.Grave}</b></div>` : ''}
@@ -146,6 +147,7 @@ export function armarHtmlInforme(d) {
   ${tablaFalencias(`Auditoría HyS Industria - Dec. 351/79 (${falencias.cantidades.h351} auditorías)`, falencias.h351, '% de auditorías', TIPOS.hys351.color)}
   ${tablaFalencias(`Auditoría 5S (${falencias.cantidades.s5} auditorías)`, falencias.s5, '% de auditorías', TIPOS['5s'].color)}
   ${tablaFalencias(`Informes fotográficos (${falencias.cantidades.foto} informes, sin condiciones seguras)`, falencias.foto, '% de informes', TIPOS.fotografico.color)}
+  ${tablaFalencias(`Informes web (${falencias.cantidades.web} informes, sin condiciones seguras)`, falencias.web, '% de informes', TIPOS.web.color)}
   ` : ''}
 
   ${resumen.totalHallazgos > 0 ? `
@@ -188,8 +190,8 @@ export function armarHtmlInforme(d) {
         <td>${esc(a.fechaTexto)}</td>
         <td>${esc(TIPOS[a.tipo] ? TIPOS[a.tipo].corto : a.tipo)}</td>
         <td>${esc(a.obra || '-')}</td>
-        <td>${esc(nombres[a.userId] || '-')}</td>
-        <td class="num" style="color:${a.tipo === 'fotografico' ? '#555' : colorPuntaje(a.puntaje)}">${esc(a.resultado)}</td>
+        <td>${esc(a.auditor || nombres[a.userId] || '-')}</td>
+        <td class="num" style="color:${(a.tipo === 'fotografico' || a.tipo === 'web') ? '#555' : colorPuntaje(a.puntaje)}">${esc(a.resultado)}</td>
       </tr>`).join('')}
   </table>` : '<p>No hay auditorías terminadas en este período.</p>'}
 
