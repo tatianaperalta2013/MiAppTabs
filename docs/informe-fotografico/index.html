@@ -1000,13 +1000,7 @@ function validar5S() {
     }
     return '';
   }
-  for (const a of inc) {
-    const x = s5()[a.k];
-    const fotos = S_LISTA.reduce((t, sx) => t + x.s[sx.k].antes.length + x.s[sx.k].despues.length, 0);
-    const tildados = S_LISTA.reduce((t, sx) => t + x.s[sx.k].hechos.length, 0);
-    if (!fotos && !tildados) return `${a.n}: tildá al menos un punto implementado o cargá una foto (o destildá "Incluir").`;
-  }
-  return '';
+  return ''; // implementación: siempre deja descargar, aunque esté incompleta
 }
 // datos (sin fotos) que se envían a la base de datos
 function datos5S() {
