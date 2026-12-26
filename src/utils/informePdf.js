@@ -188,7 +188,7 @@ export function armarHtmlInforme(d) {
     ${auditorias.map((a) => `
       <tr>
         <td>${esc(a.fechaTexto)}</td>
-        <td>${esc(TIPOS[a.tipo] ? TIPOS[a.tipo].corto : a.tipo)}</td>
+        <td>${esc(a.tipoTexto || (TIPOS[a.tipo] ? TIPOS[a.tipo].corto : a.tipo))}</td>
         <td>${esc(a.obra || '-')}</td>
         <td>${esc(a.auditor || nombres[a.userId] || '-')}</td>
         <td class="num" style="color:${(a.tipo === 'fotografico' || a.tipo === 'web') ? '#555' : colorPuntaje(a.puntaje)}">${esc(a.resultado)}</td>

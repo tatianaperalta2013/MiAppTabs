@@ -31,7 +31,8 @@ service cloud.firestore {
       // Cualquiera puede ENVIAR un informe nuevo, solo con estos campos y tamaños
       allow create: if request.resource.data.origen == 'web'
         && request.resource.data.keys().hasOnly(['origen', 'version', 'informeId', 'empresa', 'obra',
-             'obraNormalizada', 'fecha', 'autor', 'cantidadHallazgos', 'hallazgos', 'creadoEn'])
+             'obraNormalizada', 'fecha', 'autor', 'cantidadHallazgos', 'hallazgos', 'creadoEn',
+             'tipoInforme', 'periodo'])
         && request.resource.data.empresa is string && request.resource.data.empresa.size() <= 200
         && request.resource.data.obra is string && request.resource.data.obra.size() <= 300
         && request.resource.data.hallazgos is list && request.resource.data.hallazgos.size() <= 300;

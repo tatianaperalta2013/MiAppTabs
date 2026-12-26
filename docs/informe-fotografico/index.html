@@ -29,6 +29,9 @@ header.top p{margin:6px 0 0;color:#b5d4f4;font-size:15px}
 .paso h2{margin:0 0 4px;font-size:19px;color:var(--az)}
 .paso .ayuda{margin:0;color:var(--mu);font-size:14px}
 .fila2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.tipoInf{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.tipoInf button{background:#e3ebf3;color:var(--az);border:3px solid transparent;font-size:16px;min-height:56px}
+.tipoInf button[aria-pressed=true]{background:var(--az);color:#fff;border-color:var(--na)}
 .logoBox{display:flex;gap:12px;align-items:center;margin-top:4px}
 .logoBox img{max-height:48px;max-width:140px;border:1px solid var(--li);border-radius:6px;background:#fff;padding:3px}
 .btnSec{background:#e3ebf3;color:var(--az)}
@@ -40,7 +43,7 @@ header.top p{margin:6px 0 0;color:#b5d4f4;font-size:15px}
 <header class="top">
   <div class="wrap">
     <h1>Informe fotográfico de HyS</h1>
-    <p>Sacá las fotos, clasificá cada hallazgo y descargá el PDF. No hace falta usuario: todo queda en tu celular.</p>
+    <p>Informe quincenal o reporte mensual: sacá las fotos, clasificá cada hallazgo y descargá el PDF. No hace falta usuario: todo queda en tu celular.</p>
   </div>
 </header>
 
@@ -49,6 +52,12 @@ header.top p{margin:6px 0 0;color:#b5d4f4;font-size:15px}
   <section class="paso">
     <h2>1. Datos del informe</h2>
     <p class="ayuda">Aparecen en el encabezado del PDF.</p>
+    <label>¿Qué informe vas a hacer? *</label>
+    <div class="tipoInf" id="tipoInf">
+      <button type="button" data-tipo="quincenal" aria-pressed="false">Informe quincenal</button>
+      <button type="button" data-tipo="mensual" aria-pressed="false">Reporte mensual</button>
+    </div>
+    <p class="ayuda" id="periodoTxt" style="margin-top:6px"></p>
     <label for="empresa">Empresa *</label>
     <input id="empresa" placeholder="Ej: Constructora del Sur">
     <label>Logo (opcional)</label>
@@ -208,8 +217,26 @@ function hoy() {
   return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
 }
 
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const TIPOS_INFORME = {
+  quincenal: { boton: 'Informe quincenal', titulo: 'INFORME FOTOGRÁFICO QUINCENAL', archivo: 'Informe quincenal' },
+  mensual: { boton: 'Reporte mensual', titulo: 'REPORTE FOTOGRÁFICO MENSUAL', archivo: 'Reporte mensual' },
+};
+// "dd/mm/aaaa" -> "2° quincena de diciembre 2026" o "diciembre 2026"
+function textoPeriodo() {
+  const p = String(estado.fecha || '').trim().split(/[\/\-.]/);
+  if (p.length !== 3 || !estado.tipoInforme) return '';
+  const dia = parseInt(p[0], 10), mes = parseInt(p[1], 10) - 1;
+  let anio = parseInt(p[2], 10);
+  if (anio < 100) anio += 2000;
+  if (!(dia >= 1 && dia <= 31 && mes >= 0 && mes <= 11 && anio > 2000)) return '';
+  const mesAnio = `${MESES[mes]} ${anio}`;
+  if (estado.tipoInforme === 'mensual') return mesAnio;
+  return `${dia <= 15 ? '1°' : '2°'} quincena de ${mesAnio}`;
+}
+
 // ---------- Estado + guardado en el dispositivo (IndexedDB) ----------
-let estado = { empresa: '', logo: null, obra: '', fecha: hoy(), autor: '', hallazgos: [] };
+let estado = { tipoInforme: '', empresa: '', logo: null, obra: '', fecha: hoy(), autor: '', hallazgos: [] };
 
 const DB_NOMBRE = 'informe-fotografico-hys';
 function abrirDb() {
@@ -246,13 +273,27 @@ async function cargar() {
 
 // ---------- Datos del informe ----------
 const campos = ['empresa', 'obra', 'fecha', 'autor'];
+function pintarTipo() {
+  document.querySelectorAll('#tipoInf button').forEach((b) => {
+    b.setAttribute('aria-pressed', String(b.dataset.tipo === estado.tipoInforme));
+  });
+  const per = textoPeriodo();
+  $('periodoTxt').textContent = per ? `Período: ${per} (según la fecha)` : '';
+}
+$('tipoInf').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-tipo]');
+  if (!b) return;
+  estado.tipoInforme = b.dataset.tipo;
+  pintarTipo(); guardar();
+});
 function pintarDatos() {
+  pintarTipo();
   campos.forEach((c) => { $(c).value = estado[c] || ''; });
   $('logoPrev').classList.toggle('hidden', !estado.logo);
   $('btnQuitarLogo').classList.toggle('hidden', !estado.logo);
   if (estado.logo) $('logoPrev').src = estado.logo.data;
 }
-campos.forEach((c) => $(c).addEventListener('input', () => { estado[c] = $(c).value; guardar(); }));
+campos.forEach((c) => $(c).addEventListener('input', () => { estado[c] = $(c).value; if (c === 'fecha') pintarTipo(); guardar(); }));
 $('btnLogo').addEventListener('click', () => $('inLogo').click());
 $('inLogo').addEventListener('change', async (e) => {
   const f = e.target.files[0];
@@ -442,8 +483,10 @@ function armarPdf() {
     doc.text(doc.splitTextToSize(limpiar(estado.empresa), 80), M, y + 7);
   }
   doc.setFont('helvetica', 'normal'); doc.setFontSize(11); doc.setTextColor(...AZUL);
-  doc.text('AUDITORÍA FOTOGRÁFICA DE OBRA', PW - M, y + 6, { align: 'right' });
-  doc.text('Informe complementario de visita técnica', PW - M, y + 12, { align: 'right' });
+  doc.setFont('helvetica', 'bold');
+  doc.text(TIPOS_INFORME[estado.tipoInforme].titulo, PW - M, y + 6, { align: 'right' });
+  doc.setFont('helvetica', 'normal');
+  doc.text(textoPeriodo() ? 'Período: ' + textoPeriodo() : 'Informe de visita técnica', PW - M, y + 12, { align: 'right' });
   y += altoCab;
   doc.setDrawColor(...AZUL); doc.setLineWidth(1); doc.line(M, y, PW - M, y);
   y += 7;
@@ -541,11 +584,12 @@ function armarPdf() {
 }
 
 function nombreArchivo() {
-  const base = `Informe fotografico ${estado.obra || ''} ${String(estado.fecha || '').replace(/\//g, '-')}`;
+  const base = `${TIPOS_INFORME[estado.tipoInforme].archivo} ${estado.obra || ''} ${String(estado.fecha || '').replace(/\//g, '-')}`;
   return base.replace(/[^\w\s\-áéíóúñÁÉÍÓÚÑ]/g, '').replace(/\s+/g, ' ').trim() + '.pdf';
 }
 
 function validar() {
+  if (!estado.tipoInforme) { $('estado').textContent = 'Elegí si es Informe quincenal o Reporte mensual (paso 1).'; $('tipoInf').scrollIntoView({ block: 'center' }); return false; }
   if (!estado.empresa.trim()) { $('estado').textContent = 'Completá la empresa en el paso 1.'; $('empresa').focus(); return false; }
   if (!estado.obra.trim()) { $('estado').textContent = 'Completá la obra o establecimiento en el paso 1.'; $('obra').focus(); return false; }
   if (estado.hallazgos.length === 0) { $('estado').textContent = 'Agregá al menos un hallazgo.'; return false; }
@@ -621,6 +665,8 @@ function armarDatos() {
     obraNormalizada: corta(estado.obra, 300).toLowerCase().replace(/\s+/g, ' '),
     fecha: corta(estado.fecha, 20),
     autor: corta(estado.autor, 150),
+    tipoInforme: estado.tipoInforme,
+    periodo: textoPeriodo(),
     cantidadHallazgos: estado.hallazgos.length,
     hallazgos: estado.hallazgos.slice(0, 300).map((h) => ({
       texto: corta(h.texto, 1000),

@@ -117,6 +117,7 @@ export default function ReportesScreen() {
   const [filtroTipo, setFiltroTipo] = useState('todos');
   const [filtroUsuario, setFiltroUsuario] = useState('todos');
   const [filtroEmpresa, setFiltroEmpresa] = useState('todas');
+  const [filtroInformeWeb, setFiltroInformeWeb] = useState('todos');
 
   // Oferta de descarga: aparece cada vez que se cambia lo que se quiere ver
   const [ofrecerPdf, setOfrecerPdf] = useState(false);
@@ -150,6 +151,8 @@ export default function ReportesScreen() {
             autorWeb: nombrePropio(w.autor) || 'Sin nombre',
             empresa: (w.empresa || '').trim() || 'Sin empresa',
             informeId: w.informeId,
+            tipoInforme: w.tipoInforme || 'sin_tipo',
+            periodoWeb: w.periodo || '',
             creadoEn: w.creadoEn,
             actualizadoEn: w.creadoEn,
           });
@@ -261,12 +264,13 @@ export default function ReportesScreen() {
         if (filtroTipo !== 'todos' && a.tipo !== filtroTipo) return false;
         if (filtroUsuario !== 'todos' && auditorDe(a) !== filtroUsuario) return false;
         if (filtroEmpresa !== 'todas' && empresaDe(a) !== filtroEmpresa) return false;
+        if (filtroInformeWeb !== 'todos' && (a.tipo !== 'web' || a.tipoInforme !== filtroInformeWeb)) return false;
         if (desde && a.fechaVisita < desde) return false;
         if (hasta && a.fechaVisita > hasta) return false;
         return true;
       })
       .sort((x, y) => y.fechaVisita - x.fechaVisita || y.momento - x.momento);
-  }, [limpieza, periodo, mesActual, desdeTxt, hastaTxt, filtroTipo, filtroUsuario, filtroEmpresa, nombres]);
+  }, [limpieza, periodo, mesActual, desdeTxt, hastaTxt, filtroTipo, filtroUsuario, filtroEmpresa, filtroInformeWeb, nombres]);
 
   // PASO C: cálculos para el dashboard
   const resumen = useMemo(() => {
@@ -350,7 +354,7 @@ export default function ReportesScreen() {
       return;
     }
     setOfrecerPdf(true);
-  }, [periodo, mesActual, desdeTxt, hastaTxt, filtroTipo, filtroUsuario, filtroEmpresa]);
+  }, [periodo, mesActual, desdeTxt, hastaTxt, filtroTipo, filtroUsuario, filtroEmpresa, filtroInformeWeb]);
 
   const descargarPdf = async () => {
     setGenerandoPdf(true);
@@ -361,6 +365,9 @@ export default function ReportesScreen() {
         ...a,
         fechaTexto: formatearFecha(a.fechaVisita),
         auditor: auditorDe(a) + (a.tipo === 'web' ? ` (${a.empresa})` : ''),
+        tipoTexto: a.tipo === 'web'
+          ? `Web ${a.tipoInforme === 'quincenal' ? 'quincenal' : a.tipoInforme === 'mensual' ? 'mensual' : ''}`
+          : null,
         resultado: (a.tipo === 'fotografico' || a.tipo === 'web')
           ? `${(Array.isArray(a.hallazgos) ? a.hallazgos.length : 0) || a.cantidadHallazgos || 0} hallazgos`
           : typeof a.puntaje === 'number' ? `${a.puntaje}/100` : '-',
@@ -368,7 +375,11 @@ export default function ReportesScreen() {
       await descargarInformePdf(
         {
           periodo: textoPeriodo(),
-          filtros: { tipo: nombreTipo, auditor: nombreAuditor, empresa: filtroEmpresa === 'todas' ? 'Todas' : filtroEmpresa },
+          filtros: {
+            tipo: nombreTipo + (filtroInformeWeb !== 'todos' ? ` (${filtroInformeWeb === 'quincenal' ? 'Quincenal' : 'Mensual'})` : ''),
+            auditor: nombreAuditor,
+            empresa: filtroEmpresa === 'todas' ? 'Todas' : filtroEmpresa,
+          },
           emitidoPor: auth.currentUser?.email || '',
           totales: { total: filtradas.length },
           resumen: {
@@ -482,6 +493,17 @@ export default function ReportesScreen() {
           <Chip key={t} activo={filtroTipo === t} texto={TIPOS[t].label} onPress={() => setFiltroTipo(t)} />
         ))}
       </View>
+
+      {limpieza.validas.some((a) => a.tipo === 'web') && (filtroTipo === 'todos' || filtroTipo === 'web') && (
+        <>
+          <Text style={styles.filtroTitulo}>Informe web</Text>
+          <View style={styles.filtrosRow}>
+            <Chip activo={filtroInformeWeb === 'todos'} texto="Todos" onPress={() => setFiltroInformeWeb('todos')} />
+            <Chip activo={filtroInformeWeb === 'quincenal'} texto="📅 Quincenal" onPress={() => setFiltroInformeWeb('quincenal')} />
+            <Chip activo={filtroInformeWeb === 'mensual'} texto="🗓️ Mensual" onPress={() => setFiltroInformeWeb('mensual')} />
+          </View>
+        </>
+      )}
 
       {empresasDisponibles.length > 1 && (
         <>
@@ -749,7 +771,9 @@ export default function ReportesScreen() {
                   <View key={a.id} style={[styles.tFila, i % 2 === 1 && styles.tFilaPar]}>
                     <Text style={[styles.tCelda, { width: 85 }]}>{formatearFecha(a.fechaVisita)}</Text>
                     <Text style={[styles.tCelda, { width: 55, color: TIPOS[a.tipo]?.color || '#fff' }]}>
-                      {TIPOS[a.tipo]?.corto || a.tipo}
+                      {a.tipo === 'web'
+                        ? `Web ${a.tipoInforme === 'quincenal' ? 'Q' : a.tipoInforme === 'mensual' ? 'M' : ''}`
+                        : (TIPOS[a.tipo]?.corto || a.tipo)}
                     </Text>
                     <Text style={[styles.tCelda, { width: 160 }]} numberOfLines={2}>{a.obra || '-'}</Text>
                     <Text style={[styles.tCelda, { width: 100 }]} numberOfLines={1}>
