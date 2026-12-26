@@ -473,10 +473,10 @@ async function obtenerModeloIA() {
   if (modeloIA) return modeloIA;
   const { initializeApp } = await import('https://www.gstatic.com/firebasejs/12.14.0/firebase-app.js');
   const { getAI, getGenerativeModel, GoogleAIBackend } = await import('https://www.gstatic.com/firebasejs/12.14.0/firebase-ai.js');
-  const { initializeAppCheck, ReCaptchaV3Provider } = await import('https://www.gstatic.com/firebasejs/12.14.0/firebase-app-check.js');
+  const { initializeAppCheck, ReCaptchaEnterpriseProvider } = await import('https://www.gstatic.com/firebasejs/12.14.0/firebase-app-check.js');
   const app = initializeApp(FIREBASE_CONFIG, 'informe-web');
-  // App Check (reCAPTCHA v3, invisible): Google exige verificar que el pedido viene de esta página
-  initializeAppCheck(app, { provider: new ReCaptchaV3Provider(RECAPTCHA_SITE_KEY), isTokenAutoRefreshEnabled: true });
+  // App Check (Fraud Defense / reCAPTCHA Enterprise, invisible): Google exige verificar que el pedido viene de esta página
+  initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(RECAPTCHA_SITE_KEY), isTokenAutoRefreshEnabled: true });
   const ai = getAI(app, { backend: new GoogleAIBackend() });
   modeloIA = getGenerativeModel(ai, { model: 'gemini-2.5-flash', systemInstruction: INSTRUCCION_IA });
   return modeloIA;
