@@ -62,10 +62,7 @@ header.top p{margin:6px 0 0;color:#b5d4f4;font-size:15px}
       <button type="button" data-tipo="mant5s" aria-pressed="false">5S · Mantenimiento (informe mensual)</button>
     </div>
     <p class="ayuda" id="periodoTxt" style="margin-top:6px"></p>
-    <div id="box5s" class="hidden">
-      <label for="revisado">Revisado por</label>
-      <input id="revisado" placeholder="Ej: Lic. Erica Techera">
-    </div>
+    <div id="box5s" class="hidden"></div>
     <label for="empresa">Empresa *</label>
     <input id="empresa" placeholder="Ej: Constructora del Sur">
     <label for="obra">Obra / establecimiento (dirección) *</label>
@@ -357,7 +354,7 @@ async function cargar() {
 }
 
 // ---------- Datos del informe ----------
-const campos = ['empresa', 'obra', 'fecha', 'autor', 'revisado'];
+const campos = ['empresa', 'obra', 'fecha', 'autor'];
 function pintarTipo() {
   document.querySelectorAll('#tipoInf button').forEach((b) => {
     b.setAttribute('aria-pressed', String(b.dataset.tipo === estado.tipoInforme));
@@ -1076,9 +1073,10 @@ function armarPdfMensual5S() {
   doc.setFillColor(255, 255, 255); doc.roundedRect(M, 8, 40, 13, 2, 2, 'F');
   { const kk = Math.min(34 / LOGO_TOSUD.w, 9 / LOGO_TOSUD.h); doc.addImage(LOGO_TOSUD.data, 'PNG', M + 3, 10, LOGO_TOSUD.w * kk, LOGO_TOSUD.h * kk); }
   doc.setFont('helvetica', 'bold'); doc.setFontSize(20); doc.setTextColor(255, 255, 255);
-  doc.text('INFORME MENSUAL 5S', M, 32);
+  doc.text('INFORME MENSUAL 5S', M, 30);
   doc.setFont('helvetica', 'normal'); doc.setFontSize(10.5);
-  doc.text(limpiar(`${estado.obra} · ${textoPeriodo() || estado.fecha}`), M, 39);
+  doc.text(doc.splitTextToSize(limpiar(`${estado.obra} · ${textoPeriodo() || estado.fecha}`), 112)[0], M, 36.5);
+  if (estado.autor) { doc.setFontSize(9.5); doc.text(doc.splitTextToSize(limpiar('Elaborado por: ' + estado.autor), 112)[0], M, 42); }
   S_LISTA.forEach((sx, i) => { doc.setFillColor(...sx.rgb); doc.rect(i * PW / 5, 46, PW / 5 + 0.5, 2, 'F'); });
   y = 56;
   // resumen de una línea por sector
@@ -1144,7 +1142,6 @@ function armarPdfMensual5S() {
       S_LISTA.forEach((sx, i) => { doc.setFillColor(...sx.rgb); doc.rect(M + i * AN / 5, 17, AN / 5, 0.8, 'F'); });
     }
     doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...GRIS);
-    doc.text(`Elaborado por: ${limpiar(estado.autor || '-')}   ·   Revisado por: ${limpiar(estado.revisado || '-')}   ·   Aprobado por: ____________`, M, PH - 9);
     doc.text(`${p} / ${n}`, PW - M, PH - 9, { align: 'right' });
   }
   return doc;
@@ -1181,27 +1178,46 @@ function armarPdf5S() {
   const inc = ambIncluidos();
   const avs = inc.map((a) => avanceAmb(a.k) || 0);
   const general = avs.length ? Math.round(avs.reduce((t, v) => t + v, 0) / avs.length) : 0;
-  const portadaFoto = portadaRecortada;
 
-  // ---------- PORTADA ----------
+  // ---------- PORTADA (siempre la misma) ----------
   doc.setFillColor(...NAVY); doc.rect(0, 0, PW, 158, 'F');
-  if (portadaFoto) {
-    doc.addImage(portadaFoto.data, 'JPEG', 0, 0, PW, 128);
-    doc.setFillColor(...NAVY); doc.rect(0, 128, PW, 30, 'F');
-  }
+  // anillos decorativos de fondo
+  doc.setDrawColor(36, 66, 98); doc.setLineWidth(0.6);
+  [70, 54, 38].forEach((r) => doc.circle(PW - 10, 20, r, 'S'));
   // logo en tarjeta blanca
   doc.setFillColor(255, 255, 255); doc.roundedRect(M, 12, 54, 18, 3, 3, 'F');
   { const kk = Math.min(46 / LOGO_TOSUD.w, 12 / LOGO_TOSUD.h); doc.addImage(LOGO_TOSUD.data, 'PNG', M + 4, 15, LOGO_TOSUD.w * kk, LOGO_TOSUD.h * kk); }
-  // franja de colores 5S
-  S_LISTA.forEach((sx, i) => { doc.setFillColor(...sx.rgb); doc.rect(i * PW / 5, 158, PW / 5 + 0.5, 3, 'F'); });
+  // las 5 S en círculos
+  const cy0 = [72, 64, 60, 64, 72];
+  S_LISTA.forEach((sx, i) => {
+    const cx = 33 + i * 36, cy = cy0[i];
+    doc.setFillColor(...sx.rgb); doc.circle(cx, cy, 15, 'F');
+    doc.setDrawColor(255, 255, 255); doc.setLineWidth(1.2); doc.circle(cx, cy, 15, 'S');
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(18); doc.setTextColor(255, 255, 255);
+    doc.text(sx.num, cx, cy + 2.5, { align: 'center' });
+    doc.setFontSize(10); doc.text(sx.n, cx, cy + 22, { align: 'center' });
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(190, 205, 222);
+    doc.text(sx.es, cx, cy + 26.5, { align: 'center' });
+  });
+  // título
   doc.setFont('helvetica', 'bold'); doc.setTextColor(255, 255, 255);
-  doc.setFontSize(30); doc.text(titulo, M, 142);
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(11); doc.text(limpiar(sub), M, 151);
-  y = 176;
+  doc.setFontSize(20); doc.text('IMPLEMENTACIÓN DE', M, 128);
+  doc.setFontSize(32); doc.text('METODOLOGÍA 5S', M, 142);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(10.5); doc.setTextColor(190, 205, 222);
+  doc.text(S_LISTA.map((sx) => sx.es).join(' · '), M, 150);
+  S_LISTA.forEach((sx, i) => { doc.setFillColor(...sx.rgb); doc.rect(i * PW / 5, 158, PW / 5 + 0.5, 3, 'F'); });
+  // datos
+  y = 175;
   doc.setTextColor(...NAVY); doc.setFont('helvetica', 'bold'); doc.setFontSize(20);
-  doc.splitTextToSize(limpiar(estado.obra), AN - 60).forEach((l) => { doc.text(l, M, y); y += 8; });
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(10.5); doc.setTextColor(...GRIS);
-  doc.text(`${limpiar(estado.empresa || 'TOSUD')} · ${limpiar(estado.fecha)}`, M, y + 1); y += 8;
+  doc.splitTextToSize(limpiar(estado.obra), AN - 60).slice(0, 2).forEach((l) => { doc.text(l, M, y); y += 8; });
+  const dato = (et, val) => {
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(...GRIS); doc.text(et, M, y);
+    doc.setFont('helvetica', 'normal'); doc.setTextColor(...NAVY); doc.text(limpiar(val || '-'), M + 30, y); y += 6;
+  };
+  y += 1;
+  dato('Fecha:', estado.fecha);
+  dato('Elaborado por:', estado.autor);
+  dato('Empresa:', estado.empresa);
   anillo(PW - M - 24, 188, 18, general, colorPct(general));
   doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(...GRIS);
   doc.text('Avance general', PW - M - 24, 213, { align: 'center' });
@@ -1354,7 +1370,6 @@ function armarPdf5S() {
     doc.text(`${titulo} · ${limpiar(estado.obra)}`, PW - M, 12, { align: 'right' });
     S_LISTA.forEach((sx, i) => { doc.setFillColor(...sx.rgb); doc.rect(M + i * AN / 5, 17, AN / 5, 0.8, 'F'); });
     doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...GRIS);
-    doc.text(`Elaborado por: ${limpiar(estado.autor || '-')}   ·   Revisado por: ${limpiar(estado.revisado || '-')}   ·   Aprobado por: ____________`, M, PH - 9);
     doc.text(`${p} / ${n}`, PW - M, PH - 9, { align: 'right' });
   }
   return doc;
@@ -1388,7 +1403,7 @@ $('btnPdf').addEventListener('click', () => {
   $('estado').textContent = 'Generando PDF…';
   setTimeout(async () => {
     try {
-      if (es5S()) portadaRecortada = await recortarPortada(fotoPortada5S());
+      if (estado.tipoInforme === 'mant5s') portadaRecortada = await recortarPortada(fotoPortada5S());
       const doc = es5S() ? armarPdf5S() : armarPdf();
       const nombre = nombreArchivo();
       doc.save(nombre);
