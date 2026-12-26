@@ -965,6 +965,31 @@ function datos5S() {
   return out.slice(0, 300);
 }
 
+// recorta una foto al formato de la portada (ancho 210 x alto 128)
+let portadaRecortada = null;
+function recortarPortada(f) {
+  return new Promise((ok) => {
+    if (!f) { ok(null); return; }
+    const img = new Image();
+    img.onload = () => {
+      const R = 210 / 128;
+      let sw = img.naturalWidth, sh = img.naturalHeight;
+      if (sw / sh > R) sw = sh * R; else sh = sw / R;
+      const cv = document.createElement('canvas');
+      cv.width = Math.round(Math.min(1400, sw)); cv.height = Math.round(cv.width / R);
+      cv.getContext('2d').drawImage(img, (img.naturalWidth - sw) / 2, (img.naturalHeight - sh) / 2, sw, sh, 0, 0, cv.width, cv.height);
+      ok({ data: cv.toDataURL('image/jpeg', 0.75), w: cv.width, h: cv.height });
+    };
+    img.onerror = () => ok(null);
+    img.src = f.data;
+  });
+}
+function fotoPortada5S() {
+  const inc = ambIncluidos();
+  for (const a of inc) for (const sx of S_LISTA) { const v = s5()[a.k].s[sx.k]; if (v.despues[0]) return v.despues[0]; }
+  for (const a of inc) for (const sx of S_LISTA) { const v = s5()[a.k].s[sx.k]; if (v.antes[0]) return v.antes[0]; }
+  return null;
+}
 function armarPdf5S() {
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
@@ -996,18 +1021,12 @@ function armarPdf5S() {
   const inc = ambIncluidos();
   const avs = inc.map((a) => avanceAmb(a.k) || 0);
   const general = avs.length ? Math.round(avs.reduce((t, v) => t + v, 0) / avs.length) : 0;
-  const portadaFoto = (() => {
-    for (const a of inc) for (const sx of S_LISTA) { const v = s5()[a.k].s[sx.k]; if (v.despues[0]) return v.despues[0]; }
-    for (const a of inc) for (const sx of S_LISTA) { const v = s5()[a.k].s[sx.k]; if (v.antes[0]) return v.antes[0]; }
-    return null;
-  })();
+  const portadaFoto = portadaRecortada;
 
   // ---------- PORTADA ----------
   doc.setFillColor(...NAVY); doc.rect(0, 0, PW, 128, 'F');
   if (portadaFoto) {
-    const d = fit(portadaFoto, PW, 128);
-    const k = Math.max(PW / portadaFoto.w, 128 / portadaFoto.h);
-    doc.addImage(portadaFoto.data, 'JPEG', (PW - portadaFoto.w * k) / 2, (128 - portadaFoto.h * k) / 2, portadaFoto.w * k, portadaFoto.h * k);
+    doc.addImage(portadaFoto.data, 'JPEG', 0, 0, PW, 128);
     doc.setFillColor(...NAVY); doc.rect(0, 128, PW, 30, 'F');
   }
   // logo en tarjeta blanca
@@ -1190,8 +1209,9 @@ let ultimoPdf = null;
 $('btnPdf').addEventListener('click', () => {
   if (!validar()) return;
   $('estado').textContent = 'Generando PDF…';
-  setTimeout(() => {
+  setTimeout(async () => {
     try {
+      if (es5S()) portadaRecortada = await recortarPortada(fotoPortada5S());
       const doc = es5S() ? armarPdf5S() : armarPdf();
       const nombre = nombreArchivo();
       doc.save(nombre);
