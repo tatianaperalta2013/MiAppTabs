@@ -109,6 +109,13 @@ header.top p{margin:6px 0 0;color:#b5d4f4;font-size:15px}
 .sTit{font-weight:700;font-size:17px;color:var(--az);display:flex;align-items:center;gap:8px}
 .sTit small{font-weight:500;color:var(--mu);font-size:14px}
 .sNum{color:#fff;border-radius:8px;padding:2px 8px;font-size:14px}
+.sExp{background:#f4f7fa;border-radius:10px;padding:10px 12px;margin-top:10px;font-size:14px;line-height:1.45;color:#3a4a5e}
+.sExp b{color:var(--az)}
+.sChkTit{font-size:13px;font-weight:700;color:var(--az);margin:12px 0 6px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.sChkTit span{background:#e3ebf3;border-radius:20px;padding:2px 8px}
+.sChk{display:grid;gap:4px}
+.sChk label{display:grid;grid-template-columns:24px minmax(0,1fr);gap:8px;align-items:start;font-weight:400;font-size:14px;color:var(--ink);margin:0;padding:6px 4px;border-bottom:1px solid #eef2f6}
+.sChk input{width:20px;height:20px;margin-top:1px}
 .estados{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}
 .estados button{background:#f1f4f8;color:var(--ink);border:2px solid transparent;font-size:13px;min-height:44px;padding:0 4px}
 .estados button[aria-pressed=true]{border-color:var(--c);background:#fff;box-shadow:inset 0 0 0 1px var(--c)}
@@ -785,13 +792,30 @@ function armarPdf() {
 
 
 // =================== INFORMES 5S (pañol y obra en un mismo informe) ===================
+const ITEMS_5S = {"panol": {"seiri": [{"id": 1, "t": "Todos los materiales y herramientas están clasificados por tipo y uso"}, {"id": 2, "t": "No hay materiales fuera de lugar, ni elementos innecesarios dentro del pañol"}, {"id": 3, "t": "Los materiales obsoletos o en mal estado fueron retirados"}, {"id": 4, "t": "No hay alimentos ni bebidas almacenados dentro del pañol"}, {"id": 5, "t": "Las herramientas dañadas están identificadas y separadas para reparación o descarte"}, {"id": 6, "t": "Existe un cajón color azul, identificado con el nombre del pañolero, destinado exclusivamente a sus objetos personales"}, {"id": 7, "t": "Los materiales peligrosos están clasificados y segregados según normativa"}, {"id": 8, "t": "Los elementos de protección personal en desuso están separados para descarte"}], "seiton": [{"id": 21, "t": "Cada material está ubicado en el lugar asignado según el plano o esquema de distribución del pañol"}, {"id": 22, "t": "El sector azul contiene únicamente materiales de seguridad e higiene"}, {"id": 23, "t": "El sector negro contiene únicamente materiales de ferretería"}, {"id": 24, "t": "El sector amarillo contiene únicamente materiales de limpieza"}, {"id": 25, "t": "Todos los materiales cuentan con identificación visible que indique claramente su tipo y uso"}, {"id": 26, "t": "Los rótulos están limpios, visibles y su tamaño es adecuado al material que identifican"}, {"id": 27, "t": "Las áreas de circulación y la línea amarilla demarcatoria están visibles y libres de objetos"}, {"id": 28, "t": "El material de mayor uso está ubicado en zonas de fácil acceso"}], "seiso": [{"id": 41, "t": "El pañol está limpio y libre de suciedad y obstáculos"}, {"id": 42, "t": "Existe un cesto de residuo pintado de blanco e identificado con cartel visible"}, {"id": 43, "t": "La mesa de trabajo está limpia, despejada y en condiciones de uso"}, {"id": 44, "t": "No hay derrames de líquidos ni manchas en pisos, paredes o estantes"}, {"id": 45, "t": "Puerta,ventanas, aberturas y vidrios (si los hubiera) están limpios y sin obstrucciones"}, {"id": 46, "t": "Los equipos y herramientas se limpian antes de ser guardados"}, {"id": 47, "t": "Se cuenta con elementos de limpieza disponibles y en buen estado"}, {"id": 48, "t": "Los elementos de limpieza están guardados en su lugar asignado y señalizado"}], "seiketsu": [{"id": 61, "t": "Está presente el cartel que indica que en el sector se implementa la metodología 5S"}, {"id": 62, "t": "Está presente y visible la cartelería con información de la metodología 5S"}, {"id": 63, "t": "Está presente y visible el instructivo de limpieza"}, {"id": 64, "t": "Está presente la planilla de control de limpieza diaria"}, {"id": 65, "t": "Está presente la planilla de registro de ubicación de materiales"}, {"id": 66, "t": "Está presente la planilla de informe de “Antes y Después” (comparación mes anterior y mes actual)"}, {"id": 67, "t": "Esta presente constancia de capacitacion de 5S del pañolero"}, {"id": 68, "t": "Las señalizaciones y cartelería antes mencionadas están actualizadas y en buen estado"}], "shitsuke": [{"id": 81, "t": "El personal mantiene el orden y la limpieza del pañol sin necesidad de supervisión constante"}, {"id": 82, "t": "Se cumplen y respetan los procedimientos establecidos para el uso del pañol"}, {"id": 83, "t": "Los registros y planillas del sector se actualizan y completan correctamente"}, {"id": 84, "t": "El personal participa activamente en las capacitaciones sobre 5S"}, {"id": 85, "t": "Se realizan auditorías internas con la frecuencia establecida y se verifica si las mejoras se mantienen en el tiempo"}, {"id": 86, "t": "El personal sigue las instrucciones de seguridad y procedimientos operativos de manera constante"}, {"id": 87, "t": "Existe compromiso y actitud proactiva para mantener las mejoras implementadas"}, {"id": 88, "t": "Se revisa periódicamente el cumplimiento de las normas del sector para detectar oportunidades de mejora"}]}, "obra": {"seiri": [{"id": 9, "t": "Eliminación de materiales en desuso o sobrantes en áreas de trabajo"}, {"id": 10, "t": "Retiro de escombros y residuos no necesarios"}, {"id": 11, "t": "En todos los pisos de la obra donde se generen residuos de obra debe existir un sector de acopio para su posterior retiro; dicho sector debe estar debidamente sectorizado y señalizado"}, {"id": 12, "t": "Herramientas innecesarias fuera del área de trabajo"}, {"id": 13, "t": "Eliminación de cartelería vieja o dañada"}, {"id": 14, "t": "Retiro de elementos obsoletos en oficinas técnicas y comedores"}, {"id": 15, "t": "Caminos de circulación señalizados y libres de obstáculos"}, {"id": 16, "t": "Sectores de corte/doblado de hierro o carpintería con cajón para residuos específicos de recortes"}, {"id": 17, "t": "Cajones para recortes señalizados, ubicados junto al sector de trabajo y diseñados para permitir un fácil retiro del material"}, {"id": 18, "t": "Residuos peligrosos almacenados y señalizados en recipientes adecuados y en lugares designados"}, {"id": 19, "t": "Eliminación de mobiliario roto o en mal estado en comedores, vestuarios y oficinas"}, {"id": 20, "t": "Retiro inmediato de materiales inflamables no utilizados"}], "seiton": [{"id": 29, "t": "Colocación de carteles con numeración de piso al final de cada escalera"}, {"id": 30, "t": "Señalización de entradas y salidas de emergencia en todos los pisos y sectores"}, {"id": 31, "t": "Disposición de cestos de residuos en todos los pisos, oficinas, comedor, ingreso a obra, pañol y vestuarios; los cestos deben ser de color blanco y contar con cartel identificatorio"}, {"id": 32, "t": "Matafuegos con chapa identificatoria, baliza y soporte en cada piso, ingreso a obra, pañol y sector de trabajo que lo requiera"}, {"id": 33, "t": "Pintado en color amarillo o con cinta demarcatoria amarilla con negro de los primeros y últimos dos escalones de cada tramo de escalera y desniveles"}, {"id": 34, "t": "Pintado en color amarillo de las barandas de las escaleras de obra"}, {"id": 35, "t": "Pintado en color blanco con franjas rojas de las barandas perimetrales en zonas de excavación y obradores"}, {"id": 36, "t": "Colocación de malla naranja con capuchones rojos  en barandas en ordes de losa expuestos hacia el exterior de la fachada"}, {"id": 37, "t": "Estanteria señalizada con cascos blancos limpios para visitas en el acceso principal de la obra"}, {"id": 38, "t": "Perchas para elevación de cables pintadas en color amarillo"}, {"id": 39, "t": "En ingreso a obra debe estar la camilla de emergencia señalizada"}, {"id": 40, "t": "Pintado de pases de losa con líneas amarillas a 45°"}], "seiso": [{"id": 49, "t": "Mantenimiento de orden y limpieza general en las áreas de trabajo"}, {"id": 50, "t": "Mantenimiento del orden en los sectores de comedor, vestuarios y baños, incluyendo mobiliario y accesorios"}, {"id": 51, "t": "Limpieza periódica en zonas de escaleras y descansos"}, {"id": 52, "t": "Oficinas técnicas limpias tantos en general como en mobiliario"}, {"id": 53, "t": "Vaciado regular de cestos de basura en todos los sectores"}, {"id": 54, "t": "Limpieza de vidrios y ventanas en oficinas técnicas"}, {"id": 55, "t": "Limpieza y desinfección diaria de baños y vestuarios"}, {"id": 56, "t": "Limpieza diaria de comedores y reposición de insumos"}, {"id": 57, "t": "Zonas de carpintería y mampostería libres de restos y escombros"}, {"id": 58, "t": "Ingreso a obra limpio limpio, ordenado y señalizado"}, {"id": 59, "t": "vereda de obra limpia"}, {"id": 60, "t": "Paredes de obradores, comedores, vestuarios, baños deben mantenerse blancas y limpias"}], "seiketsu": [{"id": 69, "t": "Cartel de “Bienvenido a la obra” y lona de TOSUD"}, {"id": 70, "t": "Cartel con normas de seguridad vigentes en la entrada de obra"}, {"id": 71, "t": "Carteles visibles con roles y líderes de evacuación"}, {"id": 72, "t": "Señalización de acciones a seguir en caso de emergencia"}, {"id": 73, "t": "Biblioratos numerados y rotulados correctamente en oficinas técnicas"}, {"id": 74, "t": "Señalización de ubicación de matafuegos y camilla de primeros auxilios"}, {"id": 75, "t": "Señalización de prohibición de fumar en todos los pisos y sectores cerrados"}, {"id": 76, "t": "Estándar definido para la ubicación de elementos de protección colectiva"}, {"id": 77, "t": "Toda la cartelería de seguridad debe tener el mismo tamaño, diseño y colores normalizados, evitando carteles distintos o improvisados que puedan generar confusión"}, {"id": 78, "t": "Carteles de politica interna de la empresa, nomas de convivencia, prohibiciones en cada piso y sector, incluyendo comedor y obrador"}, {"id": 79, "t": "Uso de colores de señalización normalizados según la reglamentación vigente, y politica de la empresa"}, {"id": 80, "t": "Procedimientos visibles, carteles de advertencia para trabajos en cada sector que lo requiera"}], "shitsuke": [{"id": 89, "t": "El personal cumple con el orden y limpieza establecidos en todos los sectores"}, {"id": 90, "t": "Se mantiene y repone la cartelería de manera oportuna"}, {"id": 91, "t": "Mantenimiento del pintado en las zonas demarcadas"}, {"id": 92, "t": "Cumplimiento en la ubicación asignada de cestos y matafuegos"}, {"id": 93, "t": "Orden en estantes destinados a cascos y equipos para visitas"}, {"id": 94, "t": "Supervisión de oficinas técnicas en orden y con cartelería vigente"}, {"id": 95, "t": "Cumplimiento de señalización en desniveles y pases de losa"}, {"id": 96, "t": "Revisión periódica del estado de barandas, escalones y protecciones"}, {"id": 97, "t": "Capacitación regular del personal en la metodología 5S y normas de seguridad"}, {"id": 98, "t": "Realización de inspecciones internas semanales con registro documentado"}, {"id": 99, "t": "Registro y seguimiento de acciones correctivas implementadas"}, {"id": 100, "t": "Participación activa del personal en la mejora continua y auditorías internas"}]}};
 const S_LISTA = [
-  { k: 'seiri', num: '1S', n: 'Seiri', es: 'Clasificar', rgb: [229, 57, 53], hex: '#E53935', ph: 'Ej: Se retiró lo innecesario con tarjeta roja' },
-  { k: 'seiton', num: '2S', n: 'Seiton', es: 'Ordenar', rgb: [251, 140, 0], hex: '#FB8C00', ph: 'Ej: Cada herramienta tiene su lugar identificado' },
-  { k: 'seiso', num: '3S', n: 'Seiso', es: 'Limpiar', rgb: [249, 168, 37], hex: '#F9A825', ph: 'Ej: Limpieza diaria con plan y registro' },
-  { k: 'seiketsu', num: '4S', n: 'Seiketsu', es: 'Estandarizar', rgb: [67, 160, 71], hex: '#43A047', ph: 'Ej: Etiquetas y colores iguales en todo el sector' },
-  { k: 'shitsuke', num: '5S', n: 'Shitsuke', es: 'Sostener', rgb: [30, 136, 229], hex: '#1E88E5', ph: 'Ej: Control semanal con la auditoría 5S' },
+  { k: 'seiri', num: '1S', n: 'Seiri', es: 'Clasificar', rgb: [229, 57, 53], hex: '#E53935', ph: 'Ej: Se retiró lo innecesario con tarjeta roja',
+    que: 'Separar lo necesario de lo innecesario y retirar del sector todo lo que no se usa, identificándolo con tarjeta roja.',
+    busca: { panol: 'Que en el pañol solo haya herramientas, materiales y EPP en uso y en buen estado; lo obsoleto o dañado se separa para reparación o descarte.',
+             obra: 'Que las áreas de trabajo estén libres de sobrantes, escombros, herramientas y cartelería en desuso, con sectores de acopio de residuos definidos.' } },
+  { k: 'seiton', num: '2S', n: 'Seiton', es: 'Ordenar', rgb: [251, 140, 0], hex: '#FB8C00', ph: 'Ej: Cada herramienta tiene su lugar identificado',
+    que: 'Un lugar para cada cosa y cada cosa en su lugar: definir ubicaciones, identificarlas y señalizarlas.',
+    busca: { panol: 'Encontrar y devolver cualquier elemento en segundos, con estanterías, etiquetas, colores por sector y circulación demarcada.',
+             obra: 'Circulaciones libres, materiales y acopios sectorizados y señalizados, y herramientas ordenadas en cada frente de trabajo.' } },
+  { k: 'seiso', num: '3S', n: 'Seiso', es: 'Limpiar', rgb: [249, 168, 37], hex: '#F9A825', ph: 'Ej: Limpieza diaria con plan y registro',
+    que: 'Limpiar e inspeccionar al mismo tiempo, eliminando las fuentes de suciedad y detectando desvíos.',
+    busca: { panol: 'Pañol limpio todos los días con plan, instructivo y registro de limpieza, y herramientas mantenidas en buen estado.',
+             obra: 'Pisos, frentes de trabajo, comedor, sanitarios y oficina técnica limpios, con una rutina de limpieza definida y responsables.' } },
+  { k: 'seiketsu', num: '4S', n: 'Seiketsu', es: 'Estandarizar', rgb: [67, 160, 71], hex: '#43A047', ph: 'Ej: Etiquetas y colores iguales en todo el sector',
+    que: 'Fijar normas y controles visuales para que las tres primeras S se mantengan igual en todo momento y en todos los sectores.',
+    busca: { panol: 'Mismos colores, etiquetas, señalética y procedimientos visibles en todo el pañol, para que cualquiera sepa cómo debe estar.',
+             obra: 'Cartelería, demarcación y criterios iguales en todos los pisos y sectores de la obra, con controles visuales.' } },
+  { k: 'shitsuke', num: '5S', n: 'Shitsuke', es: 'Sostener', rgb: [30, 136, 229], hex: '#1E88E5', ph: 'Ej: Control semanal con la auditoría 5S',
+    que: 'Convertir las 5S en hábito: cumplir los estándares, capacitar y controlar de forma periódica.',
+    busca: { panol: 'Pañolero y personal capacitados, responsables definidos y la auditoría 5S aplicada de forma periódica, con acciones de mejora.',
+             obra: 'Todo el personal comprometido, responsables por sector y auditorías 5S periódicas con seguimiento de las acciones de mejora.' } },
 ];
+const itemsDe = (a, sk) => (ITEMS_5S[a] && ITEMS_5S[a][sk]) || [];
 const ESTADOS_5S = {
   logrado: { n: 'Logrado', icono: '✅', pct: 100, rgb: [0, 168, 84], hex: '#00A854', color: 'verde' },
   proceso: { n: 'En proceso', icono: '🟡', pct: 50, rgb: [245, 166, 35], hex: '#F5A623', color: 'amarillo' },
@@ -803,19 +827,22 @@ const AMB5 = [
 ];
 const nuevoAmb = () => {
   const s = {};
-  S_LISTA.forEach((x) => { s[x.k] = { estado: '', frase: '', antes: [], despues: [] }; });
+  S_LISTA.forEach((x) => { s[x.k] = { hechos: [], frase: '', antes: [], despues: [] }; });
   return { incluir: true, equipo: '', s };
 };
 function s5() {
   // formato nuevo; si había uno viejo guardado, se reemplaza
-  if (!estado.s5 || !estado.s5.panol || !estado.s5.panol.s) estado.s5 = { panol: nuevoAmb(), obra: nuevoAmb() };
+  if (!estado.s5 || !estado.s5.panol || !estado.s5.panol.s || !estado.s5.panol.s.seiri.hechos) estado.s5 = { panol: nuevoAmb(), obra: nuevoAmb() };
   return estado.s5;
 }
 const esNueva = () => estado.tipoInforme === 'nueva5s';
+// avance de una S = puntos de la auditoría tildados como implementados / total de puntos de esa S
+const pctS = (a, sk) => { const tot = itemsDe(a, sk).length; return tot ? Math.round((s5()[a].s[sk].hechos.length / tot) * 100) : 0; };
+const estadoS = (a, sk) => { const p = pctS(a, sk); return p >= 100 ? 'logrado' : p > 0 ? 'proceso' : 'pendiente'; };
 const avanceAmb = (a) => {
-  const marcadas = S_LISTA.filter((x) => s5()[a].s[x.k].estado);
-  if (!marcadas.length) return null;
-  return Math.round(marcadas.reduce((t, x) => t + ESTADOS_5S[s5()[a].s[x.k].estado].pct, 0) / marcadas.length);
+  const tot = S_LISTA.reduce((t, x) => t + itemsDe(a, x.k).length, 0);
+  const hechos = S_LISTA.reduce((t, x) => t + s5()[a].s[x.k].hechos.length, 0);
+  return tot ? Math.round((hechos / tot) * 100) : 0;
 };
 
 function miniaturas(amb, sk, lista) {
@@ -839,9 +866,11 @@ function pintar5S() {
         return `
         <div class="sCard" style="border-left-color:${sx.hex}">
           <div class="sTit"><span class="sNum" style="background:${sx.hex}">${sx.num}</span> ${sx.n} <small>· ${sx.es}</small></div>
-          <div class="estados">${Object.entries(ESTADOS_5S).map(([k, e]) => `
-            <button type="button" data-e5="${a.k}|${sx.k}|${k}" aria-pressed="${v.estado === k}" style="--c:${e.hex}">${e.icono} ${e.n}</button>`).join('')}</div>
-          <label for="f5-${a.k}-${sx.k}">Frase corta</label>
+          <div class="sExp"><b>¿Qué es?</b> ${esc(sx.que)}<br><b>¿Qué se busca?</b> ${esc(sx.busca[a.k])}</div>
+          <div class="sChkTit">Puntos de la auditoría · tildá lo que ya está implementado <span>${v.hechos.length}/${itemsDe(a.k, sx.k).length} · ${pctS(a.k, sx.k)}%</span></div>
+          <div class="sChk">${itemsDe(a.k, sx.k).map((it) => `
+            <label><input type="checkbox" data-h5="${a.k}|${sx.k}|${it.id}" ${v.hechos.includes(it.id) ? 'checked' : ''}> <span>${esc(it.t)}</span></label>`).join('')}</div>
+          <label for="f5-${a.k}-${sx.k}">Observación (frase corta)</label>
           <textarea id="f5-${a.k}-${sx.k}" data-f5="${a.k}|${sx.k}" rows="2" placeholder="${esc(sx.ph)}">${esc(v.frase)}</textarea>
           <button type="button" class="btnIA" data-ia="f5-${a.k}-${sx.k}">✨ Mejorar redacción con IA</button><div class="sugIA hidden" id="sug-f5-${a.k}-${sx.k}"></div>
           ${esNueva() ? `
@@ -852,7 +881,7 @@ function pintar5S() {
         </div>`;
       }).join('')}`;
     return `<section class="paso amb5s">
-      <h2>${a.n} <span class="avance">${av === null ? '' : 'Avance ' + av + '%'}</span></h2>
+      <h2>${a.n} <span class="avance">Avance ${av}%</span></h2>
       <label class="incl"><input type="checkbox" data-inc5="${a.k}" ${x.incluir ? 'checked' : ''}> Incluir ${a.k === 'panol' ? 'el pañol' : 'la obra'} en este informe</label>
       <div class="${x.incluir ? '' : 'hidden'}">${cuerpo}</div>
     </section>`;
@@ -867,6 +896,14 @@ $('paso5s').addEventListener('input', (e) => {
 $('paso5s').addEventListener('change', (e) => {
   const t = e.target;
   if (t.dataset.inc5) { s5()[t.dataset.inc5].incluir = t.checked; guardar(); pintar5S(); }
+  if (t.dataset.h5) {
+    const [a, k, id] = t.dataset.h5.split('|');
+    const h = s5()[a].s[k].hechos;
+    const n = +id;
+    if (t.checked) { if (!h.includes(n)) h.push(n); } else { const i = h.indexOf(n); if (i >= 0) h.splice(i, 1); }
+    guardar();
+    const y0 = window.scrollY; pintar5S(); window.scrollTo(0, y0);
+  }
 });
 let destino5 = null;
 const inCam5 = document.createElement('input'); inCam5.type = 'file'; inCam5.accept = 'image/*'; inCam5.capture = 'environment'; inCam5.className = 'hidden';
@@ -874,15 +911,10 @@ const inGal5 = document.createElement('input'); inGal5.type = 'file'; inGal5.acc
 document.body.append(inCam5, inGal5);
 $('paso5s').addEventListener('click', (e) => {
   const cam = e.target.closest('[data-cam5]'), gal = e.target.closest('[data-gal5]');
-  const q = e.target.closest('[data-q5]'), es = e.target.closest('[data-e5]');
+  const q = e.target.closest('[data-q5]');
   if (cam) { destino5 = cam.dataset.cam5.split('|'); inCam5.click(); }
   if (gal) { destino5 = gal.dataset.gal5.split('|'); inGal5.click(); }
   if (q) { const [a, k, l, i] = q.dataset.q5.split('|'); s5()[a].s[k][l].splice(+i, 1); guardar(); pintar5S(); }
-  if (es) {
-    const [a, k, v] = es.dataset.e5.split('|');
-    s5()[a].s[k].estado = v; guardar();
-    const y0 = window.scrollY; pintar5S(); window.scrollTo(0, y0);
-  }
 });
 async function sumarFotos5(e) {
   const archivos = Array.from(e.target.files || []);
@@ -904,8 +936,6 @@ function validar5S() {
   if (!inc.length) return 'Incluí al menos el pañol o la obra.';
   for (const a of inc) {
     const x = s5()[a.k];
-    const sin = S_LISTA.filter((sx) => !x.s[sx.k].estado);
-    if (sin.length) return `${a.n}: marcá el avance de ${sin.map((sx) => sx.num).join(', ')} (o destildá "Incluir").`;
     const fotos = S_LISTA.reduce((t, sx) => t + x.s[sx.k].antes.length + x.s[sx.k].despues.length, 0);
     if (!fotos) return `${a.n}: cargá al menos una foto.`;
     const sinFrase = S_LISTA.filter((sx) => (x.s[sx.k].antes.length || x.s[sx.k].despues.length) && !x.s[sx.k].frase.trim());
@@ -920,13 +950,14 @@ function datos5S() {
     const x = s5()[a.k];
     S_LISTA.forEach((sx) => {
       const v = x.s[sx.k];
-      if (!v.estado) return;
+      const tot = itemsDe(a.k, sx.k).length;
+      const est = ESTADOS_5S[estadoS(a.k, sx.k)];
       out.push({
-        texto: (v.frase.trim() || `${sx.num} ${sx.n} - ${ESTADOS_5S[v.estado].n}`).slice(0, 1000),
+        texto: (v.frase.trim() || `${sx.num} ${sx.n}: ${v.hechos.length} de ${tot} puntos implementados`).slice(0, 1000),
         normativa: '5S - ' + a.nombre,
         categoria: `${sx.num} ${sx.n} - ${sx.es}`,
-        color: ESTADOS_5S[v.estado].color,
-        comentario: ESTADOS_5S[v.estado].n,
+        color: est.color,
+        comentario: `${est.n} · ${v.hechos.length}/${tot} puntos (${pctS(a.k, sx.k)}%)`,
         cantidadFotos: v.antes.length + v.despues.length,
       });
     });
@@ -974,11 +1005,9 @@ function armarPdf5S() {
   // ---------- PORTADA ----------
   doc.setFillColor(...NAVY); doc.rect(0, 0, PW, 128, 'F');
   if (portadaFoto) {
+    const d = fit(portadaFoto, PW, 128);
     const k = Math.max(PW / portadaFoto.w, 128 / portadaFoto.h);
-    doc.saveGraphicsState();
-    doc.rect(0, 0, PW, 128, null); doc.clip(); doc.discardPath();
     doc.addImage(portadaFoto.data, 'JPEG', (PW - portadaFoto.w * k) / 2, (128 - portadaFoto.h * k) / 2, portadaFoto.w * k, portadaFoto.h * k);
-    doc.restoreGraphicsState();
     doc.setFillColor(...NAVY); doc.rect(0, 128, PW, 30, 'F');
   }
   // logo en tarjeta blanca
@@ -1007,13 +1036,13 @@ function armarPdf5S() {
     doc.text(a.n, x0 + 5, y + 9);
     doc.setTextColor(...colorPct(av)); doc.text(av + '%', x0 + cw - 5, y + 9, { align: 'right' });
     S_LISTA.forEach((sx, j) => {
-      const v = s5()[a.k].s[sx.k], pct = v.estado ? ESTADOS_5S[v.estado].pct : 0;
+      const pct = pctS(a.k, sx.k);
       const yy = y + 15 + j * 6.4;
       doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5); doc.setTextColor(...sx.rgb);
       doc.text(sx.num, x0 + 5, yy + 2.6);
       barra(x0 + 13, yy, cw - 40, 3.4, pct, sx.rgb);
       doc.setFont('helvetica', 'normal'); doc.setTextColor(...GRIS);
-      doc.text(v.estado ? ESTADOS_5S[v.estado].n : '-', x0 + cw - 5, yy + 2.6, { align: 'right' });
+      doc.text(pct + '%', x0 + cw - 5, yy + 2.6, { align: 'right' });
     });
   });
 
@@ -1030,54 +1059,99 @@ function armarPdf5S() {
     if (x.equipo) { doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(...GRIS); doc.text('Equipo: ' + limpiar(x.equipo), M, y); y += 6; }
     S_LISTA.forEach((sx) => {
       const v = x.s[sx.k];
-      const est = v.estado ? ESTADOS_5S[v.estado] : null;
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5);
-      const frase = doc.splitTextToSize(limpiar(v.frase || ''), AN - 50);
-      const hayFotos = v.antes.length || v.despues.length;
-      const altoFotos = hayFotos ? 62 : 0;
-      const alto = 16 + frase.length * 4.3 + (hayFotos ? altoFotos + 4 : 0);
-      espacio(alto + 4);
-      doc.setFillColor(255, 255, 255); doc.setDrawColor(226, 232, 240); doc.setLineWidth(0.3);
-      doc.roundedRect(M, y, AN, alto, 3, 3, 'FD');
-      doc.setFillColor(...sx.rgb); doc.rect(M, y, 2.4, alto, 'F');
-      // insignia
-      doc.setFillColor(...sx.rgb); doc.roundedRect(M + 6, y + 4, 12, 8, 2, 2, 'F');
+      const its = itemsDe(a.k, sx.k);
+      const hechos = its.filter((it) => v.hechos.includes(it.id));
+      const faltan = its.filter((it) => !v.hechos.includes(it.id));
+      const est = ESTADOS_5S[estadoS(a.k, sx.k)];
+      const pct = pctS(a.k, sx.k);
+      // encabezado de la S
+      espacio(40);
+      doc.setFillColor(...CLARO); doc.roundedRect(M, y, AN, 13, 3, 3, 'F');
+      doc.setFillColor(...sx.rgb); doc.rect(M, y, 2.4, 13, 'F');
+      doc.roundedRect(M + 6, y + 2.5, 12, 8, 2, 2, 'F');
       doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(255, 255, 255);
-      doc.text(sx.num, M + 12, y + 9.4, { align: 'center' });
-      doc.setFontSize(12); doc.setTextColor(...NAVY); doc.text(sx.n, M + 22, y + 9.6);
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(...GRIS);
-      doc.text(sx.es, M + 22 + doc.getTextWidth(sx.n) + 8, y + 9.6);
-      if (est) {
-        doc.setFillColor(...est.rgb); doc.roundedRect(PW - M - 34, y + 4, 30, 8, 4, 4, 'F');
-        doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(255, 255, 255);
-        doc.text(est.n.toUpperCase(), PW - M - 19, y + 9.2, { align: 'center' });
+      doc.text(sx.num, M + 12, y + 7.9, { align: 'center' });
+      doc.setFontSize(12.5); doc.setTextColor(...NAVY); doc.text(sx.n, M + 22, y + 8.3);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(10.5); doc.setTextColor(...GRIS);
+      doc.text(sx.es, M + 22 + doc.getTextWidth(sx.n) * 1.2 + 6, y + 8.3);
+      doc.setFillColor(...est.rgb); doc.roundedRect(PW - M - 50, y + 2.5, 30, 8, 4, 4, 'F');
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(255, 255, 255);
+      doc.text(est.n.toUpperCase(), PW - M - 35, y + 7.7, { align: 'center' });
+      doc.setFontSize(12); doc.setTextColor(...est.rgb); doc.text(pct + '%', PW - M - 4, y + 8.4, { align: 'right' });
+      y += 17;
+      // qué es / qué se busca
+      const txt = (et, t) => {
+        doc.setFontSize(9.3);
+        const w = AN - 6;
+        doc.setFont('helvetica', 'bold'); const ew = doc.getTextWidth(et + ' ');
+        doc.setFont('helvetica', 'normal');
+        const lineas = doc.splitTextToSize(limpiar(t), w - ew);
+        lineas.forEach((l, i) => {
+          espacio(4.6);
+          if (i === 0) { doc.setFont('helvetica', 'bold'); doc.setTextColor(...NAVY); doc.text(et, M + 4, y); }
+          doc.setFont('helvetica', 'normal'); doc.setTextColor(60, 70, 85); doc.text(l, M + 4 + ew, y);
+          y += 4.3;
+        });
+        y += 1;
+      };
+      txt('¿Qué es?', sx.que);
+      txt('¿Qué se busca?', sx.busca[a.k]);
+      // lista de puntos
+      const lista = (titulo, arr, ok) => {
+        if (!arr.length) return;
+        espacio(10);
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor(...(ok ? ESTADOS_5S.logrado.rgb : ESTADOS_5S.pendiente.rgb));
+        doc.text(`${titulo} (${arr.length})`, M + 4, y + 1); y += 5.5;
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(40, 40, 40);
+        arr.forEach((it) => {
+          const ls = doc.splitTextToSize(limpiar(it.t), AN - 16);
+          espacio(ls.length * 4 + 1);
+          if (ok) {
+            doc.setDrawColor(...ESTADOS_5S.logrado.rgb); doc.setLineWidth(0.6);
+            doc.line(M + 5, y - 1.2, M + 6.3, y + 0.2); doc.line(M + 6.3, y + 0.2, M + 8.6, y - 2.6);
+          } else {
+            doc.setDrawColor(...ESTADOS_5S.pendiente.rgb); doc.setLineWidth(0.4); doc.circle(M + 6.8, y - 1.1, 1.3, 'S');
+          }
+          doc.setTextColor(40, 40, 40); doc.text(ls, M + 11, y);
+          y += ls.length * 4 + 0.8;
+        });
+        y += 1.5;
+      };
+      lista(esNueva() ? 'Se implementó' : 'Se mantiene implementado', hechos, true);
+      lista('Falta implementar', faltan, false);
+      // observación
+      if ((v.frase || '').trim()) {
+        doc.setFont('helvetica', 'italic'); doc.setFontSize(9.5);
+        const ls = doc.splitTextToSize('Observación: ' + limpiar(v.frase), AN - 8);
+        espacio(ls.length * 4.3 + 2);
+        doc.setTextColor(...NAVY); doc.text(ls, M + 4, y); y += ls.length * 4.3 + 2;
       }
-      let yy = y + 17;
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(40, 40, 40);
-      if (frase.length) { doc.text(frase, M + 6, yy); yy += frase.length * 4.3; }
-      if (hayFotos) {
-        yy += 2;
+      // fotos (se mantienen juntas)
+      if (v.antes.length || v.despues.length) {
+        const altoFotos = 60;
+        espacio(altoFotos + 4);
+        const yy = y;
         if (esNueva() && v.antes.length && v.despues.length) {
-          const w = (AN - 12 - 14) / 2;
-          doc.setFillColor(...CLARO); doc.roundedRect(M + 6, yy, w, altoFotos - 6, 2, 2, 'F'); doc.roundedRect(M + 6 + w + 14, yy, w, altoFotos - 6, 2, 2, 'F');
-          foto(v.antes[0], M + 7, yy + 1, w - 2, altoFotos - 8);
-          foto(v.despues[0], M + 6 + w + 15, yy + 1, w - 2, altoFotos - 8);
-          // etiquetas y flecha
+          const w = (AN - 8 - 14) / 2;
+          doc.setFillColor(...CLARO); doc.roundedRect(M + 4, yy, w, altoFotos, 2, 2, 'F'); doc.roundedRect(M + 4 + w + 14, yy, w, altoFotos, 2, 2, 'F');
+          foto(v.antes[0], M + 5, yy + 1, w - 2, altoFotos - 2);
+          foto(v.despues[0], M + 4 + w + 15, yy + 1, w - 2, altoFotos - 2);
           doc.setFont('helvetica', 'bold'); doc.setFontSize(8);
-          doc.setFillColor(227, 6, 19); doc.roundedRect(M + 8, yy + 2, 17, 5, 2, 2, 'F'); doc.setTextColor(255, 255, 255); doc.text('ANTES', M + 16.5, yy + 5.6, { align: 'center' });
-          doc.setFillColor(0, 166, 81); doc.roundedRect(M + 6 + w + 16, yy + 2, 20, 5, 2, 2, 'F'); doc.text('DESPUÉS', M + 6 + w + 26, yy + 5.6, { align: 'center' });
-          const fx = M + 6 + w + 3, fy = yy + (altoFotos - 6) / 2;
+          doc.setFillColor(227, 6, 19); doc.roundedRect(M + 6, yy + 2, 17, 5, 2, 2, 'F'); doc.setTextColor(255, 255, 255); doc.text('ANTES', M + 14.5, yy + 5.6, { align: 'center' });
+          doc.setFillColor(0, 166, 81); doc.roundedRect(M + 4 + w + 16, yy + 2, 20, 5, 2, 2, 'F'); doc.text('DESPUÉS', M + 4 + w + 26, yy + 5.6, { align: 'center' });
+          const fx = M + 4 + w + 3, fy = yy + altoFotos / 2;
           doc.setFillColor(...sx.rgb); doc.triangle(fx + 8, fy, fx, fy - 4, fx, fy + 4, 'F');
         } else {
-          const lista = [...v.despues, ...v.antes].slice(0, 3);
-          const w = (AN - 12 - (lista.length - 1) * 4) / lista.length;
-          lista.forEach((f, i) => {
-            doc.setFillColor(...CLARO); doc.roundedRect(M + 6 + i * (w + 4), yy, w, altoFotos - 6, 2, 2, 'F');
-            foto(f, M + 7 + i * (w + 4), yy + 1, w - 2, altoFotos - 8);
+          const fl = [...v.despues, ...v.antes].slice(0, 3);
+          const w = (AN - 8 - (fl.length - 1) * 4) / fl.length;
+          fl.forEach((f, i) => {
+            doc.setFillColor(...CLARO); doc.roundedRect(M + 4 + i * (w + 4), yy, w, altoFotos, 2, 2, 'F');
+            foto(f, M + 5 + i * (w + 4), yy + 1, w - 2, altoFotos - 2);
           });
         }
+        y += altoFotos + 3;
       }
-      y += alto + 4;
+      y += 6;
     });
   });
 
