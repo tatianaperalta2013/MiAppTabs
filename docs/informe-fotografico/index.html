@@ -63,13 +63,8 @@ header.top p{margin:6px 0 0;color:#b5d4f4;font-size:15px}
     </div>
     <p class="ayuda" id="periodoTxt" style="margin-top:6px"></p>
     <div id="box5s" class="hidden">
-      <label>¿Dónde? *</label>
-      <div class="tipoInf" id="ambitoInf">
-        <button type="button" data-ambito="obra" aria-pressed="false">Obra</button>
-        <button type="button" data-ambito="panol" aria-pressed="false">Pañol</button>
-      </div>
-      <label for="responsable5s">Responsable de 5S (en pañol: pañolero)</label>
-      <input id="responsable5s" placeholder="Nombre y apellido">
+      <label for="revisado">Revisado por</label>
+      <input id="revisado" placeholder="Ej: Lic. Erica Techera">
     </div>
     <label for="empresa">Empresa *</label>
     <input id="empresa" placeholder="Ej: Constructora del Sur">
@@ -93,13 +88,28 @@ header.top p{margin:6px 0 0;color:#b5d4f4;font-size:15px}
 .chip{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:20px;color:var(--az2)}
 </style>
 
-  <section class="paso">
+  <section class="paso" id="pasoHallazgos">
     <h2>2. Hallazgos</h2>
     <p class="ayuda">Cada hallazgo lleva al menos una foto. Podés editarlo o borrarlo cuando quieras.</p>
     <div id="lista" class="lista"></div>
     <div id="vacio" class="vacio">Todavía no cargaste hallazgos.</div>
     <button type="button" class="btnAz" id="btnNuevo" style="width:100%;margin-top:12px">+ Agregar hallazgo</button>
   </section>
+
+<style>
+.amb5s h2{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.amb5s h3{font-size:16px;color:var(--az);margin:18px 0 4px;border-top:1px solid var(--li);padding-top:14px}
+.incl{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600;color:var(--ink);margin:4px 0 0}
+.incl input{width:22px;height:22px}
+.marco{border:3px solid;border-radius:10px;padding:8px;margin-top:8px}
+.marco.antes{border-color:#E30613}.marco.despues{border-color:#00A651}
+.marco b{font-size:13px}
+.mens{display:grid;grid-template-columns:110px minmax(0,1fr);gap:10px;border:1px solid var(--li);border-radius:12px;padding:10px;margin-top:10px;background:#fff}
+.mens img{width:110px;height:110px;object-fit:cover;border-radius:8px}
+.mens textarea{min-height:80px}
+.mens .quitar{background:#fde8e8;color:#b3261e;min-height:36px;font-size:13px;margin-top:6px}
+</style>
+  <div id="paso5s" class="hidden"></div>
 
 <style>
 .estado{font-size:14px;color:var(--mu);text-align:center;margin:8px 0 0;min-height:1.5em}
@@ -284,7 +294,7 @@ function textoPeriodo() {
 }
 
 // ---------- Estado + guardado en el dispositivo (IndexedDB) ----------
-let estado = { tipoInforme: '', ambito: '', responsable5s: '', empresa: '',  obra: '', fecha: hoy(), autor: '', hallazgos: [] };
+let estado = { tipoInforme: '', revisado: '', s5: null, empresa: '',  obra: '', fecha: hoy(), autor: '', hallazgos: [] };
 
 const DB_NOMBRE = 'informe-fotografico-hys';
 function abrirDb() {
@@ -320,7 +330,7 @@ async function cargar() {
 }
 
 // ---------- Datos del informe ----------
-const campos = ['empresa', 'obra', 'fecha', 'autor', 'responsable5s'];
+const campos = ['empresa', 'obra', 'fecha', 'autor', 'revisado'];
 function pintarTipo() {
   document.querySelectorAll('#tipoInf button').forEach((b) => {
     b.setAttribute('aria-pressed', String(b.dataset.tipo === estado.tipoInforme));
@@ -328,16 +338,10 @@ function pintarTipo() {
   const per = textoPeriodo();
   $('periodoTxt').textContent = per ? `Período: ${per} (según la fecha)` : '';
   $('box5s').classList.toggle('hidden', !es5S());
-  document.querySelectorAll('#ambitoInf button').forEach((b) => {
-    b.setAttribute('aria-pressed', String(b.dataset.ambito === estado.ambito));
-  });
+  $('pasoHallazgos').classList.toggle('hidden', es5S());
+  $('paso5s').classList.toggle('hidden', !es5S());
+  if (es5S()) pintar5S();
 }
-$('ambitoInf').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-ambito]');
-  if (!b) return;
-  estado.ambito = b.dataset.ambito;
-  pintarTipo(); guardar();
-});
 $('tipoInf').addEventListener('click', (e) => {
   const b = e.target.closest('[data-tipo]');
   if (!b) return;
@@ -450,11 +454,6 @@ $('btnNuevo').addEventListener('click', () => {
     $('tipoInf').scrollIntoView({ block: 'center' });
     return;
   }
-  if (es5S() && !estado.ambito) {
-    $('vacio').textContent = 'Elegí si el informe de 5S es de Obra o de Pañol (paso 1).';
-    $('ambitoInf').scrollIntoView({ block: 'center' });
-    return;
-  }
   abrirModal(null);
 });
 
@@ -562,7 +561,7 @@ async function obtenerModeloIA() {
 }
 async function mejorarTexto(texto) {
   const modelo = await obtenerModeloIA();
-  const r = await modelo.generateContent(es5S() ? 'Contexto: descripción de una foto de un informe de implementación de 5S (Seiri, Seiton, Seiso, Seiketsu, Shitsuke) en ' + (estado.ambito === 'panol' ? 'el pañol' : 'la obra') + '.\nTexto: ' + texto : texto);
+  const r = await modelo.generateContent(es5S() ? 'Contexto: texto de un informe de implementación de 5S (Seiri, Seiton, Seiso, Seiketsu, Shitsuke) en el pañol o en la obra. Mantené el estilo de informe.\nTexto: ' + texto : texto);
   return r.response.text().trim().replace(/^["“”']+|["“”']+$/g, '');
 }
 document.addEventListener('click', async (e) => {
@@ -628,7 +627,7 @@ function armarPdf() {
   doc.setFont('helvetica', 'normal');
   const tipoInf = TIPOS_INFORME[estado.tipoInforme];
   const subtitulo = es5S()
-    ? `${tipoInf.sub} - ${AMBITOS[estado.ambito].nombre}${textoPeriodo() ? ' · Período: ' + textoPeriodo() : ''}`
+    ? `${tipoInf.sub}${textoPeriodo() ? ' · Período: ' + textoPeriodo() : ''}`
     : (textoPeriodo() ? 'Período: ' + textoPeriodo() : 'Informe de visita técnica');
   doc.text(subtitulo, PW - M, y + 12, { align: 'right' });
   y += altoCab;
@@ -649,10 +648,6 @@ function armarPdf() {
   if (estado.empresa) { dato('Empresa:', estado.empresa, M, AN / 2); }
   if (estado.autor) { dato('Realizado por:', estado.autor, M + AN / 2, AN / 2); }
   if (estado.empresa || estado.autor) y += 6;
-  if (es5S() && estado.responsable5s) {
-    dato(estado.ambito === 'panol' ? 'Pañolero / responsable 5S:' : 'Responsable 5S:', estado.responsable5s, M, AN);
-    y += 6;
-  }
   y += 2;
 
   // Resumen por S (solo 5S)
@@ -778,17 +773,319 @@ function armarPdf() {
   return doc;
 }
 
+
+// =================== INFORMES 5S (pañol y obra en un mismo informe) ===================
+const S_LISTA = [
+  { k: 'seiri', n: 'Seleccionar (Seiri)', ph: 'Ej: Se evaluó el stock, se separó lo que no se usa y se le colocó tarjeta roja. Lo innecesario se envió al depósito.' },
+  { k: 'seiton', n: 'Ordenar (Seiton)', ph: 'Ej: Se asignó un lugar a cada herramienta y material, con etiquetas, estantes por color y línea amarilla demarcatoria.' },
+  { k: 'seiso', n: 'Limpiar (Seiso)', ph: 'Ej: Se instauró un plan de limpieza diario con su instructivo y registro de limpieza.' },
+  { k: 'seiketsu', n: 'Estandarizar (Seiketsu)', ph: 'Ej: Se estandarizaron etiquetas, colores y señalización del sector.' },
+  { k: 'shitsuke', n: 'Sostener (Shitsuke)', ph: 'Ej: Se capacitó al personal y se definió un control periódico con la auditoría 5S.' },
+];
+const AMB5 = [
+  { k: 'panol', n: 'PAÑOL', sector: 'el sector del pañol, que es una de las áreas clave de almacenamiento y distribución de herramientas y materiales' },
+  { k: 'obra', n: 'OBRA', sector: 'la obra en general (áreas de trabajo, circulación, acopios, comedor y oficina técnica)' },
+];
+const nuevoAmb = () => ({ incluir: true, equipo: '', textos: {}, antesFecha: '', antes: [], despuesFecha: '', despues: [], anexo: [], mensual: [] });
+function s5() {
+  if (!estado.s5) estado.s5 = { panol: nuevoAmb(), obra: nuevoAmb() };
+  return estado.s5;
+}
+const esNueva = () => estado.tipoInforme === 'nueva5s';
+
+function miniaturas(amb, lista) {
+  return `<div class="fotos">${s5()[amb][lista].map((f, i) => `
+    <div><img src="${f.data}" alt="Foto ${i + 1}"><button type="button" data-q5="${amb}|${lista}|${i}" aria-label="Quitar foto">✕</button></div>`).join('')}</div>
+    <div class="dosBtn">
+      <button type="button" class="btnAz" data-cam5="${amb}|${lista}">Sacar foto</button>
+      <button type="button" class="btnSec" data-gal5="${amb}|${lista}">Elegir de galería</button>
+    </div>`;
+}
+function iaBtn(id) {
+  return `<button type="button" class="btnIA" data-ia="${id}">✨ Mejorar redacción con IA</button><div class="sugIA hidden" id="sug-${id}"></div>`;
+}
+function pintar5S() {
+  const d = s5();
+  const num = 2;
+  $('paso5s').innerHTML = AMB5.map((a, ai) => {
+    const x = d[a.k];
+    let cuerpo = '';
+    if (esNueva()) {
+      cuerpo = `
+        <label>Equipo</label>
+        <input data-c5="${a.k}|equipo" value="${esc(x.equipo)}" placeholder="${a.k === 'panol' ? 'Ej: Pañolero y equipo de trabajo' : 'Ej: Capataz y equipo de obra'}">
+        <h3>Qué se hizo en cada S</h3>
+        ${S_LISTA.map((sx) => `
+          <label for="t5-${a.k}-${sx.k}">${sx.n}</label>
+          <textarea id="t5-${a.k}-${sx.k}" data-t5="${a.k}|${sx.k}" rows="3" placeholder="${esc(sx.ph)}">${esc(x.textos[sx.k] || '')}</textarea>
+          ${iaBtn(`t5-${a.k}-${sx.k}`)}`).join('')}
+        <h3>Registro fotográfico antes y después</h3>
+        <div class="marco antes"><b style="color:#E30613">ANTES</b>
+          <label>Fecha de la foto</label><input data-c5="${a.k}|antesFecha" value="${esc(x.antesFecha)}" placeholder="dd/mm/aaaa" inputmode="numeric">
+          ${miniaturas(a.k, 'antes')}
+        </div>
+        <div class="marco despues"><b style="color:#00A651">DESPUÉS</b>
+          <label>Fecha de la foto</label><input data-c5="${a.k}|despuesFecha" value="${esc(x.despuesFecha)}" placeholder="dd/mm/aaaa" inputmode="numeric">
+          ${miniaturas(a.k, 'despues')}
+        </div>
+        <h3>Anexo (opcional)</h3>
+        <p class="ayuda">Fotos de planillas: tarjeta roja, plan de limpieza, registro de ubicación, etiquetas…</p>
+        ${miniaturas(a.k, 'anexo')}`;
+    } else {
+      cuerpo = `
+        <h3>Fotos del mes</h3>
+        <p class="ayuda">Cada foto lleva una descripción de lo que se ve.</p>
+        ${x.mensual.map((m, i) => `
+          <div class="mens">
+            <div><img src="${m.data}" alt="Foto ${i + 1}"><button type="button" class="quitar" data-qm5="${a.k}|${i}">Quitar</button></div>
+            <div>
+              <label for="m5-${a.k}-${i}">Descripción de la foto *</label>
+              <textarea id="m5-${a.k}-${i}" data-m5="${a.k}|${i}" placeholder="Describí qué se ve: orden, limpieza, señalización, qué se mejoró o qué falta…">${esc(m.desc || '')}</textarea>
+              ${iaBtn(`m5-${a.k}-${i}`)}
+            </div>
+          </div>`).join('')}
+        <div class="dosBtn" style="margin-top:10px">
+          <button type="button" class="btnAz" data-cam5="${a.k}|mensual">Sacar foto</button>
+          <button type="button" class="btnSec" data-gal5="${a.k}|mensual">Elegir de galería</button>
+        </div>`;
+    }
+    return `<section class="paso amb5s">
+      <h2>${a.n}</h2>
+      <label class="incl"><input type="checkbox" data-inc5="${a.k}" ${x.incluir ? 'checked' : ''}> Incluir ${a.k === 'panol' ? 'el pañol' : 'la obra'} en este informe</label>
+      <div class="${x.incluir ? '' : 'hidden'}">${cuerpo}</div>
+    </section>`;
+  }).join('');
+}
+// edición de textos (sin volver a dibujar, para no perder el foco)
+$('paso5s').addEventListener('input', (e) => {
+  const t = e.target;
+  if (t.dataset.c5) { const [a, c] = t.dataset.c5.split('|'); s5()[a][c] = t.value; }
+  if (t.dataset.t5) { const [a, k] = t.dataset.t5.split('|'); s5()[a].textos[k] = t.value; }
+  if (t.dataset.m5) { const [a, i] = t.dataset.m5.split('|'); s5()[a].mensual[+i].desc = t.value; }
+  guardar();
+});
+$('paso5s').addEventListener('change', (e) => {
+  const t = e.target;
+  if (t.dataset.inc5) { s5()[t.dataset.inc5].incluir = t.checked; guardar(); pintar5S(); }
+});
+let destino5 = null;
+const inCam5 = document.createElement('input'); inCam5.type = 'file'; inCam5.accept = 'image/*'; inCam5.capture = 'environment'; inCam5.className = 'hidden';
+const inGal5 = document.createElement('input'); inGal5.type = 'file'; inGal5.accept = 'image/*'; inGal5.multiple = true; inGal5.className = 'hidden';
+document.body.append(inCam5, inGal5);
+$('paso5s').addEventListener('click', (e) => {
+  const cam = e.target.closest('[data-cam5]'), gal = e.target.closest('[data-gal5]');
+  const q = e.target.closest('[data-q5]'), qm = e.target.closest('[data-qm5]');
+  if (cam) { destino5 = cam.dataset.cam5.split('|'); inCam5.click(); }
+  if (gal) { destino5 = gal.dataset.gal5.split('|'); inGal5.click(); }
+  if (q) { const [a, l, i] = q.dataset.q5.split('|'); s5()[a][l].splice(+i, 1); guardar(); pintar5S(); }
+  if (qm) { const [a, i] = qm.dataset.qm5.split('|'); s5()[a].mensual.splice(+i, 1); guardar(); pintar5S(); }
+});
+async function sumarFotos5(e) {
+  const archivos = Array.from(e.target.files || []);
+  e.target.value = '';
+  if (!destino5) return;
+  const [a, l] = destino5;
+  for (const f of archivos) {
+    try {
+      const img = await achicarImagen(f, 1400, 'image/jpeg');
+      if (l === 'mensual') s5()[a].mensual.push(Object.assign(img, { desc: '' }));
+      else s5()[a][l].push(img);
+    } catch (err) { /* foto ilegible */ }
+  }
+  guardar(); pintar5S();
+}
+inCam5.addEventListener('change', sumarFotos5);
+inGal5.addEventListener('change', sumarFotos5);
+
+function ambIncluidos() { return AMB5.filter((a) => s5()[a.k].incluir); }
+function validar5S() {
+  const inc = ambIncluidos();
+  if (!inc.length) return 'Incluí al menos el pañol o la obra.';
+  for (const a of inc) {
+    const x = s5()[a.k];
+    if (esNueva()) {
+      const algo = S_LISTA.some((sx) => (x.textos[sx.k] || '').trim()) || x.antes.length || x.despues.length;
+      if (!algo) return `Completá ${a.n}: escribí qué se hizo en las S o cargá fotos (o destildá "Incluir").`;
+    } else {
+      if (!x.mensual.length) return `Cargá al menos una foto en ${a.n} (o destildá "Incluir").`;
+      if (x.mensual.some((m) => !(m.desc || '').trim())) return `Falta la descripción de alguna foto en ${a.n}.`;
+    }
+  }
+  return '';
+}
+// datos (sin fotos) que se envían a la base de datos
+function datos5S() {
+  const out = [];
+  ambIncluidos().forEach((a) => {
+    const x = s5()[a.k];
+    const norma = '5S - ' + (a.k === 'panol' ? 'Pañol' : 'Obra');
+    if (esNueva()) {
+      S_LISTA.forEach((sx) => {
+        const t = (x.textos[sx.k] || '').trim();
+        if (t) out.push({ texto: t.slice(0, 1000), normativa: norma, categoria: sx.n, color: 'verde', comentario: '', cantidadFotos: 0 });
+      });
+      out.push({ texto: 'Registro fotográfico antes y después', normativa: norma, categoria: 'Registro fotográfico', color: 'verde',
+        comentario: `Antes: ${x.antes.length} foto(s) ${x.antesFecha || ''} · Después: ${x.despues.length} foto(s) ${x.despuesFecha || ''}`.trim(), cantidadFotos: x.antes.length + x.despues.length });
+    } else {
+      x.mensual.forEach((m) => out.push({ texto: (m.desc || '').trim().slice(0, 1000), normativa: norma, categoria: 'Mantenimiento 5S', color: 'verde', comentario: '', cantidadFotos: 1 }));
+    }
+  });
+  return out.slice(0, 300);
+}
+
+function armarPdf5S() {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  const PW = 210, PH = 297, M = 15, AN = PW - 2 * M, TOP = 40, BOT = PH - 24;
+  const titulo = esNueva() ? 'IMPLEMENTACIÓN DEL PROCEDIMIENTO DE TRABAJO SEGURO 5S' : 'INFORME MENSUAL 5S - MANTENIMIENTO DE LA IMPLEMENTACIÓN';
+  let y = TOP;
+  const nuevaPag = () => { doc.addPage(); y = TOP; };
+  const espacio = (h) => { if (y + h > BOT) nuevaPag(); };
+  const parrafo = (txt, tam, estilo, color, sangria) => {
+    doc.setFont('helvetica', estilo || 'normal'); doc.setFontSize(tam || 10.5); doc.setTextColor(...(color || [34, 34, 34]));
+    const lineas = doc.splitTextToSize(limpiar(txt), AN - (sangria || 0));
+    const alto = (tam || 10.5) * 0.45;
+    lineas.forEach((l) => { espacio(alto); doc.text(l, M + (sangria || 0), y); y += alto; });
+    y += 2;
+  };
+  const banda = (txt) => {
+    espacio(14);
+    doc.setFillColor(...AZUL); doc.rect(M, y, AN, 8, 'F');
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(255, 255, 255);
+    doc.text(limpiar(txt), M + 3, y + 5.6); y += 13;
+  };
+  // grilla de fotos: 2 por fila
+  const grilla = (fotos, colorMarco, descripciones) => {
+    const gap = 4, cw = (AN - gap) / 2, maxH = 68;
+    for (let i = 0; i < fotos.length; i += 2) {
+      const par = fotos.slice(i, i + 2);
+      const dims = par.map((f) => { const k = Math.min((cw - 4) / f.w, maxH / f.h); return { w: f.w * k, h: f.h * k }; });
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(9);
+      const textos = par.map((f, j) => (descripciones ? doc.splitTextToSize(limpiar(descripciones[i + j] || ''), cw - 4) : []));
+      const altoTxt = Math.max(...textos.map((t) => t.length)) * 4;
+      const altoFila = Math.max(...dims.map((d) => d.h)) + 4 + (descripciones ? altoTxt + 3 : 0);
+      espacio(altoFila + 3);
+      par.forEach((f, j) => {
+        const x0 = M + j * (cw + gap);
+        if (colorMarco) { doc.setDrawColor(...colorMarco); doc.setLineWidth(0.8); doc.rect(x0, y, cw, altoFila); }
+        doc.addImage(f.data, 'JPEG', x0 + (cw - dims[j].w) / 2, y + 2, dims[j].w, dims[j].h);
+        if (descripciones) {
+          doc.setTextColor(34, 34, 34);
+          doc.text(textos[j], x0 + 2, y + Math.max(...dims.map((d) => d.h)) + 7);
+        }
+      });
+      y += altoFila + 4;
+    }
+  };
+
+  // Portada / título
+  if (esNueva()) {
+    y = 95;
+    doc.setFont('helvetica', 'bold'); doc.setTextColor(0, 0, 0);
+    doc.setFontSize(26);
+    doc.splitTextToSize(limpiar(estado.obra).toUpperCase(), AN).forEach((l) => { doc.text(l, PW / 2, y, { align: 'center' }); y += 11; });
+    y += 4; doc.setFontSize(24); doc.text('IMPLEMENTACIÓN 5S', PW / 2, y, { align: 'center' }); y += 12;
+    doc.text('- ' + ambIncluidos().map((a) => a.n).join(' Y ') + ' -', PW / 2, y, { align: 'center' }); y += 8;
+    doc.setLineWidth(1); doc.setDrawColor(0, 0, 0); doc.line(M + 15, y, PW - M - 15, y); y += 8;
+    doc.setFontSize(11); doc.text('"Las 5S en acción, construyendo con precisión y protección"', PW / 2, y, { align: 'center' });
+    nuevaPag();
+  } else {
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(16); doc.setTextColor(...AZUL);
+    doc.text('INFORME MENSUAL 5S', PW / 2, y, { align: 'center' }); y += 7;
+    doc.setFontSize(11); doc.setFont('helvetica', 'normal');
+    doc.text(`Mantenimiento de la implementación${textoPeriodo() ? ' · ' + textoPeriodo() : ''}`, PW / 2, y, { align: 'center' }); y += 10;
+  }
+
+  ambIncluidos().forEach((a, ai) => {
+    const x = s5()[a.k];
+    if (ai > 0) nuevaPag();
+    banda(a.n);
+    if (esNueva()) {
+      parrafo(`En la obra ${estado.obra} se implementó el procedimiento de trabajo seguro de las 5S en ${a.sector}.`);
+      parrafo('El objetivo fue garantizar que las herramientas y materiales estén a mano de forma rápida y ordenada, facilitando el trabajo de todos los operarios, y asegurar que herramientas y equipos estén en buen estado para prolongar su vida útil y evitar incidentes.');
+      if (x.equipo) parrafo('Equipo: ' + x.equipo, 10.5, 'bold');
+      y += 2; parrafo('Metodología de implementación:', 11.5, 'bold', AZUL);
+      S_LISTA.forEach((sx) => {
+        const t = (x.textos[sx.k] || '').trim();
+        if (!t) return;
+        parrafo(sx.n + ':', 10.5, 'bold');
+        parrafo(t, 10.5, 'normal', null, 4);
+      });
+      if (x.antes.length || x.despues.length) {
+        nuevaPag();
+        parrafo('REGISTRO FOTOGRÁFICO ANTES Y DESPUÉS - ' + a.n, 12, 'bold', AZUL);
+        if (x.equipo) parrafo('EQUIPO: ' + x.equipo.toUpperCase(), 9.5, 'bold');
+        if (x.antes.length) {
+          espacio(10);
+          doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor(34, 34, 34);
+          doc.text('FOTO TOMADA EN LA FECHA: ' + (x.antesFecha || '-'), M, y);
+          doc.setTextColor(227, 6, 19); doc.text('ANTES', PW - M, y, { align: 'right' }); y += 4;
+          grilla(x.antes, [227, 6, 19]);
+        }
+        if (x.despues.length) {
+          espacio(10);
+          doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor(34, 34, 34);
+          doc.text('FOTO TOMADA EN LA FECHA: ' + (x.despuesFecha || '-'), M, y);
+          doc.setTextColor(0, 166, 81); doc.text('DESPUÉS', PW - M, y, { align: 'right' }); y += 4;
+          grilla(x.despues, [0, 166, 81]);
+        }
+      }
+      if (x.anexo.length) {
+        nuevaPag();
+        parrafo('ANEXO - ' + a.n, 12, 'bold', AZUL);
+        grilla(x.anexo, null);
+      }
+    } else {
+      grilla(x.mensual, [200, 208, 218], x.mensual.map((m) => m.desc));
+    }
+  });
+
+  if (esNueva()) {
+    nuevaPag();
+    parrafo('Beneficios de la implementación:', 12, 'bold', AZUL);
+    parrafo('Reducción de accidentes: al mantener el área de trabajo ordenada y limpia, se minimizan los riesgos de accidentes.');
+    parrafo('Ahorro de tiempo: los operarios pueden acceder a los materiales y herramientas de manera más eficiente, lo que aumenta la productividad.');
+    parrafo('Mejora en el ambiente de trabajo: un sector bien gestionado reduce el estrés y mejora la calidad del entorno laboral.');
+    parrafo('La implementación de las 5S no es solo responsabilidad del encargado del sector, sino de todos los trabajadores. Los invitamos a comprometerse con este proceso y participar activamente en la mejora continua de nuestro entorno de trabajo.');
+  }
+
+  // Encabezado y pie en todas las páginas (como el modelo de TOSUD)
+  const n = doc.getNumberOfPages();
+  for (let p = 1; p <= n; p++) {
+    doc.setPage(p);
+    const hY = 10, hH = 22, c1 = 52, c3 = 46, c2 = AN - c1 - c3;
+    doc.setDrawColor(0, 0, 0); doc.setLineWidth(0.3);
+    doc.rect(M, hY, c1, hH); doc.rect(M + c1, hY, c2, hH); doc.rect(M + c1 + c2, hY, c3, hH);
+    const k = Math.min((c1 - 6) / LOGO_TOSUD.w, (hH - 6) / LOGO_TOSUD.h);
+    doc.addImage(LOGO_TOSUD.data, 'PNG', M + 3, hY + (hH - LOGO_TOSUD.h * k) / 2, LOGO_TOSUD.w * k, LOGO_TOSUD.h * k);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5); doc.setTextColor(26, 58, 140);
+    const tl = doc.splitTextToSize(titulo, c2 - 6);
+    tl.forEach((l, i) => doc.text(l, M + c1 + c2 / 2, hY + hH / 2 - (tl.length - 1) * 2.3 + i * 4.6 + 1.5, { align: 'center' }));
+    doc.setFontSize(8.5); doc.setTextColor(60, 80, 120);
+    const ol = doc.splitTextToSize('Obra: ' + limpiar(estado.obra), c3 - 4).slice(0, 2);
+    ol.forEach((l, i) => doc.text(l, M + c1 + c2 + 2, hY + 7 + i * 4));
+    doc.text('Fecha: ' + limpiar(estado.fecha), M + c1 + c2 + 2, hY + 7 + ol.length * 4);
+    // pie
+    doc.setDrawColor(68, 114, 196); doc.setLineWidth(1); doc.line(M, PH - 16, PW - M, PH - 16);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(68, 114, 196);
+    doc.text(`Elaborado por: ${limpiar(estado.autor || '')}     Revisado por: ${limpiar(estado.revisado || '')}     Aprobado por:`, M, PH - 10);
+    doc.setFillColor(68, 114, 196); doc.rect(PW - M - 10, PH - 16, 10, 8, 'F');
+    doc.setTextColor(255, 255, 255); doc.setFontSize(10); doc.text(String(p), PW - M - 5, PH - 10.5, { align: 'center' });
+  }
+  return doc;
+}
+
 function nombreArchivo() {
-  const base = `${TIPOS_INFORME[estado.tipoInforme].archivo}${es5S() && estado.ambito ? ' ' + (estado.ambito === 'panol' ? 'Panol' : 'Obra') : ''} ${estado.obra || ''} ${String(estado.fecha || '').replace(/\//g, '-')}`;
+  const base = `${TIPOS_INFORME[estado.tipoInforme].archivo} ${estado.obra || ''} ${String(estado.fecha || '').replace(/\//g, '-')}`;
   return base.replace(/[^\w\s\-áéíóúñÁÉÍÓÚÑ]/g, '').replace(/\s+/g, ' ').trim() + '.pdf';
 }
 
 function validar() {
   if (!estado.tipoInforme) { $('estado').textContent = 'Elegí qué informe vas a hacer (paso 1).'; $('tipoInf').scrollIntoView({ block: 'center' }); return false; }
-  if (es5S() && !estado.ambito) { $('estado').textContent = 'Elegí si el informe de 5S es de Obra o de Pañol (paso 1).'; $('ambitoInf').scrollIntoView({ block: 'center' }); return false; }
   if (!estado.empresa.trim()) { $('estado').textContent = 'Completá la empresa en el paso 1.'; $('empresa').focus(); return false; }
   if (!estado.obra.trim()) { $('estado').textContent = 'Completá la obra o establecimiento en el paso 1.'; $('obra').focus(); return false; }
-  if (estado.hallazgos.length === 0) { $('estado').textContent = 'Agregá al menos un hallazgo.'; return false; }
+  if (es5S()) { const e5 = validar5S(); if (e5) { $('estado').textContent = e5; return false; } }
+  else if (estado.hallazgos.length === 0) { $('estado').textContent = 'Agregá al menos un hallazgo.'; return false; }
   if (!window.jspdf) { $('estado').textContent = 'No se pudo cargar el generador de PDF. Revisá la conexión y recargá la página.'; return false; }
   return true;
 }
@@ -799,7 +1096,7 @@ $('btnPdf').addEventListener('click', () => {
   $('estado').textContent = 'Generando PDF…';
   setTimeout(() => {
     try {
-      const doc = armarPdf();
+      const doc = es5S() ? armarPdf5S() : armarPdf();
       const nombre = nombreArchivo();
       doc.save(nombre);
       ultimoPdf = new File([doc.output('blob')], nombre, { type: 'application/pdf' });
@@ -823,7 +1120,7 @@ $('btnCompartir').addEventListener('click', async () => {
 });
 $('btnReset').addEventListener('click', () => {
   confirmar('¿Empezar un informe nuevo? Se borran los hallazgos de este informe (la empresa y tu nombre se mantienen).', 'Empezar nuevo', () => {
-    estado.hallazgos = []; estado.obra = ''; estado.fecha = hoy(); estado.informeId = nuevoId();
+    estado.hallazgos = []; estado.obra = ''; estado.fecha = hoy(); estado.informeId = nuevoId(); estado.s5 = null;
     ultimoPdf = null; $('btnCompartir').classList.add('hidden'); $('estado').textContent = '';
     pintarDatos(); pintarLista(); guardar();
   });
@@ -861,10 +1158,10 @@ function armarDatos() {
     obraNormalizada: corta(estado.obra, 300).toLowerCase().replace(/\s+/g, ' '),
     fecha: corta(estado.fecha, 20),
     autor: corta(estado.autor, 150),
-    tipoInforme: es5S() ? `${estado.tipoInforme}_${estado.ambito}` : estado.tipoInforme,
+    tipoInforme: estado.tipoInforme,
     periodo: textoPeriodo(),
-    cantidadHallazgos: estado.hallazgos.length,
-    hallazgos: estado.hallazgos.slice(0, 300).map((h) => ({
+    cantidadHallazgos: (es5S() ? datos5S() : estado.hallazgos).length,
+    hallazgos: es5S() ? datos5S() : estado.hallazgos.slice(0, 300).map((h) => ({
       texto: corta(h.texto, 1000),
       normativa: corta(h.normativa, 300),
       categoria: corta(h.categoria, 200),
