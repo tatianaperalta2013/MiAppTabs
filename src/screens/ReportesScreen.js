@@ -34,6 +34,8 @@ const COLORES_HALLAZGO = {
   verde: { nombre: 'Segura', hex: '#00C853' },
 };
 
+const NOMBRE_INFORME_WEB = { quincenal: 'Quincenal', mensual: 'Mensual', foto5s: 'Fotográfico 5S', impl5s: 'Implementación 5S' };
+const CORTO_INFORME_WEB = { quincenal: 'Web Q', mensual: 'Web M', foto5s: 'Web 5S-F', impl5s: 'Web 5S-I' };
 const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 
 // ---------- utilidades ----------
@@ -365,9 +367,7 @@ export default function ReportesScreen() {
         ...a,
         fechaTexto: formatearFecha(a.fechaVisita),
         auditor: auditorDe(a) + (a.tipo === 'web' ? ` (${a.empresa})` : ''),
-        tipoTexto: a.tipo === 'web'
-          ? `Web ${a.tipoInforme === 'quincenal' ? 'quincenal' : a.tipoInforme === 'mensual' ? 'mensual' : ''}`
-          : null,
+        tipoTexto: a.tipo === 'web' ? `Web ${NOMBRE_INFORME_WEB[a.tipoInforme] || ''}` : null,
         resultado: (a.tipo === 'fotografico' || a.tipo === 'web')
           ? `${(Array.isArray(a.hallazgos) ? a.hallazgos.length : 0) || a.cantidadHallazgos || 0} hallazgos`
           : typeof a.puntaje === 'number' ? `${a.puntaje}/100` : '-',
@@ -376,7 +376,7 @@ export default function ReportesScreen() {
         {
           periodo: textoPeriodo(),
           filtros: {
-            tipo: nombreTipo + (filtroInformeWeb !== 'todos' ? ` (${filtroInformeWeb === 'quincenal' ? 'Quincenal' : 'Mensual'})` : ''),
+            tipo: nombreTipo + (filtroInformeWeb !== 'todos' ? ` (${NOMBRE_INFORME_WEB[filtroInformeWeb]})` : ''),
             auditor: nombreAuditor,
             empresa: filtroEmpresa === 'todas' ? 'Todas' : filtroEmpresa,
           },
@@ -501,6 +501,8 @@ export default function ReportesScreen() {
             <Chip activo={filtroInformeWeb === 'todos'} texto="Todos" onPress={() => setFiltroInformeWeb('todos')} />
             <Chip activo={filtroInformeWeb === 'quincenal'} texto="📅 Quincenal" onPress={() => setFiltroInformeWeb('quincenal')} />
             <Chip activo={filtroInformeWeb === 'mensual'} texto="🗓️ Mensual" onPress={() => setFiltroInformeWeb('mensual')} />
+            <Chip activo={filtroInformeWeb === 'foto5s'} texto="📷 Fotográfico 5S" onPress={() => setFiltroInformeWeb('foto5s')} />
+            <Chip activo={filtroInformeWeb === 'impl5s'} texto="🧹 Implementación 5S" onPress={() => setFiltroInformeWeb('impl5s')} />
           </View>
         </>
       )}
@@ -772,7 +774,7 @@ export default function ReportesScreen() {
                     <Text style={[styles.tCelda, { width: 85 }]}>{formatearFecha(a.fechaVisita)}</Text>
                     <Text style={[styles.tCelda, { width: 55, color: TIPOS[a.tipo]?.color || '#fff' }]}>
                       {a.tipo === 'web'
-                        ? `Web ${a.tipoInforme === 'quincenal' ? 'Q' : a.tipoInforme === 'mensual' ? 'M' : ''}`
+                        ? (CORTO_INFORME_WEB[a.tipoInforme] || 'Web')
                         : (TIPOS[a.tipo]?.corto || a.tipo)}
                     </Text>
                     <Text style={[styles.tCelda, { width: 160 }]} numberOfLines={2}>{a.obra || '-'}</Text>
