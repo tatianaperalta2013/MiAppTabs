@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>IA AppHyS</title>
+</head>
+<body>
+<!-- Puente de IA para la app AppHyS: la app carga esta página oculta y le pide mejorar textos.
+     Usa Firebase AI Logic (Gemini) con App Check (reCAPTCHA Enterprise), igual que el informe web. -->
+<script type="module">
+const RECAPTCHA_SITE_KEY = '6LepMVEuAAAAAKnVLXMSJr7EsgEkx0X4uBgFbkEW';
+const FIREBASE_CONFIG = { apiKey: "AIzaSyDfd9J7-R5pC6kUF3R_5249pAqsZfR0dOY", authDomain: "audithys.firebaseapp.com", projectId: "audithys", appId: "1:535909090064:web:a62119d87ef1bca4405b95" };
+const INSTRUCCION_IA = 'Sos un Licenciado en Higiene y Seguridad en el Trabajo de Argentina. ' +
+  'Te paso un texto que escribió alguien en una recorrida de obra para un informe fotográfico de HyS. ' +
+  'Corregí ortografía, acentos y gramática, y reescribilo en lenguaje técnico, claro y breve, en español de Argentina, con tono impersonal, ' +
+  'como parte de un informe de Higiene y Seguridad. Mantené exactamente el mismo sentido y los mismos datos: ' +
+  'no inventes lugares, cantidades, normas ni medidas que no estén en el texto. Si el texto ya está bien, devolvelo casi igual. ' +
+  'Respondé solo con el texto final, sin comillas, sin títulos y sin explicaciones.';
+
+const enviar = (o) => {
+  const s = JSON.stringify(o);
+  if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(s);
+};
+
+let modelo = null;
+async function obtenerModelo() {
+  if (modelo) return modelo;
+  const { initializeApp } = await import('https://www.gstatic.com/firebasejs/12.14.0/firebase-app.js');
+  const { getAI, getGenerativeModel, GoogleAIBackend } = await import('https://www.gstatic.com/firebasejs/12.14.0/firebase-ai.js');
+  const { initializeAppCheck, ReCaptchaEnterpriseProvider } = await import('https://www.gstatic.com/firebasejs/12.14.0/firebase-app-check.js');
+  const app = initializeApp(FIREBASE_CONFIG, 'ia-app');
+  initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(RECAPTCHA_SITE_KEY), isTokenAutoRefreshEnabled: true });
+  const ai = getAI(app, { backend: new GoogleAIBackend() });
+  modelo = getGenerativeModel(ai, { model: 'gemini-3.5-flash-lite', systemInstruction: INSTRUCCION_IA });
+  return modelo;
+}
+
+window.mejorarIA = async (id, texto, contexto) => {
+  try {
+    const m = await obtenerModelo();
+    const pedido = contexto ? 'Contexto: ' + contexto + '\nTexto: ' + texto : texto;
+    const r = await m.generateContent(pedido);
+    const nuevo = r.response.text().trim().replace(/^["“”']+|["“”']+$/g, '');
+    if (!nuevo) throw new Error('respuesta vacía');
+    enviar({ id, ok: true, texto: nuevo });
+  } catch (e) {
+    enviar({ id, ok: false, error: String(((e && e.code) || '') + ' ' + ((e && e.message) || e)).slice(0, 300) });
+  }
+};
+
+enviar({ tipo: 'listo' });
+obtenerModelo().catch(() => {});
+</script>
+</body>
+</html>

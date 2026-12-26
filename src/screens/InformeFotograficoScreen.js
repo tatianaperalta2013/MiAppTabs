@@ -1,8 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity,
-  StyleSheet, Alert, FlatList, Image, Modal, ScrollView, ActivityIndicator
+  StyleSheet, Alert, FlatList, Image, Modal, ScrollView, ActivityIndicator,
+  KeyboardAvoidingView, Platform
 } from 'react-native';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import BotonIA from '../components/BotonIA';
 import * as ImagePicker from 'expo-image-picker';
 import * as Print from 'expo-print';
 import * as MailComposer from 'expo-mail-composer';
@@ -500,9 +503,10 @@ export default function InformeFotograficoScreen({ navigation }) {
       </View>
 
       {/* MODAL para agregar/editar un hallazgo */}
-      <Modal visible={modalVisible} animationType="slide">
-        <View style={styles.containerModulo}>
-          <ScrollView>
+      <Modal visible={modalVisible} animationType="slide" onRequestClose={() => setModalVisible(false)}>
+        <SafeAreaProvider>
+        <MarcoModal>
+          <ScrollView keyboardShouldPersistTaps="handled">
             <Text style={styles.tituloModulo}>{editandoId ? 'Editar hallazgo' : 'Nuevo hallazgo'}</Text>
 
             <Text style={styles.label}>1. Buscá el riesgo/observación</Text>
@@ -560,6 +564,13 @@ export default function InformeFotograficoScreen({ navigation }) {
                 multiline
               />
             )}
+            {esManual && (
+              <BotonIA
+                valor={textoManual}
+                onUsar={setTextoManual}
+                contexto='Es la descripción de una observación o desvío de HyS en obra. Redactala como observación (por ejemplo "Se observa...").'
+              />
+            )}
 
             <Text style={styles.label}>2. Fotos del hallazgo</Text>
             {fotos.length === 0 ? (
@@ -596,6 +607,11 @@ export default function InformeFotograficoScreen({ navigation }) {
               onChangeText={setComentario}
               multiline
             />
+            <BotonIA
+              valor={comentario}
+              onUsar={setComentario}
+              contexto='Es el comentario adicional de un hallazgo: la medida correctiva o lo que se solicita. Redactalo como acción requerida (por ejemplo "Se solicita...").'
+            />
 
             <Text style={styles.label}>4. Nivel de gravedad</Text>
             <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
@@ -626,9 +642,23 @@ export default function InformeFotograficoScreen({ navigation }) {
               <Text style={styles.btnSecundarioTxt}>Cancelar</Text>
             </TouchableOpacity>
           </ScrollView>
-        </View>
+        </MarcoModal>
+        </SafeAreaProvider>
       </Modal>
     </View>
+  );
+}
+
+// Contenedor del formulario: deja libres la barra de arriba y los botones del celular, y sube con el teclado
+function MarcoModal({ children }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <KeyboardAvoidingView
+      style={[styles.containerModulo, { paddingTop: 20 + insets.top, paddingBottom: insets.bottom }]}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+    >
+      {children}
+    </KeyboardAvoidingView>
   );
 }
 

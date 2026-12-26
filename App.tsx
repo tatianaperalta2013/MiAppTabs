@@ -4,6 +4,8 @@ import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { RouteProp } from '@react-navigation/native';
 import { VisitaProvider } from './src/context/VisitaContext';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { IAProvider } from './src/ia/IAProvider';
 
 import LoginScreen from './src/screens/LoginScreen';
 import DashboardScreen from './src/screens/DashboardScreen';
@@ -46,11 +48,22 @@ function ProximamenteScreen({ route }: ProximamenteScreenProps) {
   );
 }
 
+// Deja libre el espacio de los botones del celular (atrás / inicio / recientes) en todas las pantallas
+function MarcoSeguro({ children }: { children: React.ReactNode }) {
+  const insets = useSafeAreaInsets();
+  return <View style={{ flex: 1, backgroundColor: '#1a3a5c', paddingBottom: insets.bottom }}>{children}</View>;
+}
+
 export default function App() {
   return (
+    <SafeAreaProvider>
+    <IAProvider>
     <VisitaProvider>
       <NavigationContainer>
-        <Stack.Navigator initialRouteName="Login">
+        <Stack.Navigator
+          initialRouteName="Login"
+          screenLayout={({ children }) => <MarcoSeguro>{children}</MarcoSeguro>}
+        >
           <Stack.Screen name="Login" component={LoginScreen} options={{ headerShown: false }} />
           <Stack.Screen name="Dashboard" component={DashboardScreen} options={{ headerShown: false }} />
           <Stack.Screen name="AdminDashboard" component={AdminDashboardScreen} options={{ headerShown: false }} />
@@ -66,6 +79,8 @@ export default function App() {
         </Stack.Navigator>
       </NavigationContainer>
     </VisitaProvider>
+    </IAProvider>
+    </SafeAreaProvider>
   );
 }
 
