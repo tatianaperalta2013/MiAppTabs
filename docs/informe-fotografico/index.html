@@ -45,7 +45,7 @@ header.top p{margin:6px 0 0;color:#b5d4f4;font-size:15px}
   <div class="wrap">
     <img id="logoCab" alt="TOSUD" class="logoCab">
     <h1>Informe fotográfico de HyS y 5S</h1>
-    <p>Informe quincenal, reporte mensual o informes de 5S: sacá las fotos, clasificá cada hallazgo y descargá el PDF. No hace falta usuario: todo queda en tu celular.</p>
+    <p>Informes de HyS (quincenal o mensual) y de 5S (nueva implementación o mantenimiento): sacá las fotos, clasificá cada hallazgo y descargá el PDF. No hace falta usuario: todo queda en tu celular.</p>
   </div>
 </header>
 
@@ -58,10 +58,19 @@ header.top p{margin:6px 0 0;color:#b5d4f4;font-size:15px}
     <div class="tipoInf" id="tipoInf">
       <button type="button" data-tipo="quincenal" aria-pressed="false">Informe quincenal</button>
       <button type="button" data-tipo="mensual" aria-pressed="false">Reporte mensual</button>
-      <button type="button" data-tipo="foto5s" aria-pressed="false">Informe fotográfico 5S</button>
-      <button type="button" data-tipo="impl5s" aria-pressed="false">Implementación de 5S</button>
+      <button type="button" data-tipo="nueva5s" aria-pressed="false">5S · Nueva implementación</button>
+      <button type="button" data-tipo="mant5s" aria-pressed="false">5S · Mantenimiento (informe mensual)</button>
     </div>
     <p class="ayuda" id="periodoTxt" style="margin-top:6px"></p>
+    <div id="box5s" class="hidden">
+      <label>¿Dónde? *</label>
+      <div class="tipoInf" id="ambitoInf">
+        <button type="button" data-ambito="obra" aria-pressed="false">Obra</button>
+        <button type="button" data-ambito="panol" aria-pressed="false">Pañol</button>
+      </div>
+      <label for="responsable5s">Responsable de 5S (en pañol: pañolero)</label>
+      <input id="responsable5s" placeholder="Nombre y apellido">
+    </div>
     <label for="empresa">Empresa *</label>
     <input id="empresa" placeholder="Ej: Constructora del Sur">
     <label for="obra">Obra / establecimiento (dirección) *</label>
@@ -158,20 +167,31 @@ header.top p{margin:6px 0 0;color:#b5d4f4;font-size:15px}
         <button type="button" class="link" id="btnCambiar">Cambiar</button>
       </div>
       <div id="zonaManual" class="hidden">
+        <div id="boxSManual" class="hidden">
+          <label for="sManual">¿A qué S corresponde? *</label>
+          <select id="sManual" style="width:100%;min-height:46px;border:1px solid var(--li);border-radius:10px;padding:0 10px;background:#fff">
+            <option value="">Elegí una S</option>
+            <option>Seiri – Clasificación</option>
+            <option>Seiton – Organización</option>
+            <option>Seiso – Limpieza</option>
+            <option>Seiketsu – Estandarización</option>
+            <option>Shitsuke – Disciplina</option>
+          </select>
+        </div>
         <label for="manual">Observación</label>
         <textarea id="manual" rows="3" placeholder="Describí lo observado"></textarea>
         <button type="button" class="btnIA" data-ia="manual">✨ Mejorar redacción con IA</button>
         <div class="sugIA hidden" id="sug-manual"></div>
         <button type="button" class="link" id="btnVolverLista">Buscar en la lista</button>
       </div>
-      <label for="comentario">Comentario (opcional)</label>
+      <label for="comentario" id="lblComentario">Comentario (opcional)</label>
       <textarea id="comentario" rows="2" placeholder="Detalle, ubicación, acción sugerida…"></textarea>
       <button type="button" class="btnIA" data-ia="comentario">✨ Mejorar redacción con IA</button>
       <div class="sugIA hidden" id="sug-comentario"></div>
     </section>
 
     <section class="paso">
-      <h2>Gravedad</h2>
+      <h2 id="tituloGrav">Gravedad</h2>
       <div class="grav" id="grav"></div>
     </section>
 
@@ -231,11 +251,24 @@ const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', '
 const TIPOS_INFORME = {
   quincenal: { boton: 'Informe quincenal', titulo: 'INFORME FOTOGRÁFICO QUINCENAL', archivo: 'Informe quincenal' },
   mensual: { boton: 'Reporte mensual', titulo: 'REPORTE FOTOGRÁFICO MENSUAL', archivo: 'Reporte mensual' },
-  foto5s: { boton: 'Informe fotográfico 5S', titulo: 'INFORME FOTOGRÁFICO DE 5S', archivo: 'Informe fotografico 5S', es5s: true },
-  impl5s: { boton: 'Implementación de 5S', titulo: 'INFORME DE IMPLEMENTACIÓN DE 5S', archivo: 'Implementacion 5S', es5s: true },
+  nueva5s: { boton: '5S · Nueva implementación', titulo: 'INFORME DE NUEVA IMPLEMENTACIÓN 5S', sub: 'Nueva implementación', archivo: 'Implementacion 5S', es5s: true },
+  mant5s: { boton: '5S · Mantenimiento', titulo: 'INFORME MENSUAL 5S', sub: 'Mantenimiento de implementación', archivo: 'Informe mensual 5S', es5s: true },
 };
+const AMBITOS = { obra: { nombre: 'Obra', banco: '5S - Obra en general' }, panol: { nombre: 'Pañol', banco: '5S - Pañol' } };
+const ORDEN_S = ['Seiri – Clasificación', 'Seiton – Organización', 'Seiso – Limpieza', 'Seiketsu – Estandarización', 'Shitsuke – Disciplina'];
+const COLORES_5S = {
+  verde:    { nombre: 'Implementado', hex: '#00C853', rgb: [0, 200, 83] },
+  amarillo: { nombre: 'En proceso', hex: '#FFD600', rgb: [255, 214, 0] },
+  rojo:     { nombre: 'No implementado', hex: '#E30613', rgb: [227, 6, 19] },
+};
+const ORDEN_5S = ['verde', 'amarillo', 'rojo'];
 const es5S = () => !!(TIPOS_INFORME[estado.tipoInforme] && TIPOS_INFORME[estado.tipoInforme].es5s);
-const bancoActual = () => (es5S() ? BANCO_5S : BANCO);
+const coloresActuales = () => (es5S() ? COLORES_5S : COLORES);
+const ordenActual = () => (es5S() ? ORDEN_5S : ORDEN);
+const colorDe = (c) => coloresActuales()[c] || COLORES[c] || COLORES.amarillo;
+const bancoActual = () => (es5S()
+  ? BANCO_5S.filter((b) => !estado.ambito || b.n === AMBITOS[estado.ambito].banco)
+  : BANCO);
 // "dd/mm/aaaa" -> "2° quincena de diciembre 2026" o "diciembre 2026"
 function textoPeriodo() {
   const p = String(estado.fecha || '').trim().split(/[\/\-.]/);
@@ -245,12 +278,13 @@ function textoPeriodo() {
   if (anio < 100) anio += 2000;
   if (!(dia >= 1 && dia <= 31 && mes >= 0 && mes <= 11 && anio > 2000)) return '';
   const mesAnio = `${MESES[mes]} ${anio}`;
+  if (estado.tipoInforme === 'nueva5s') return '';
   if (estado.tipoInforme !== 'quincenal') return mesAnio;
   return `${dia <= 15 ? '1°' : '2°'} quincena de ${mesAnio}`;
 }
 
 // ---------- Estado + guardado en el dispositivo (IndexedDB) ----------
-let estado = { tipoInforme: '', empresa: '',  obra: '', fecha: hoy(), autor: '', hallazgos: [] };
+let estado = { tipoInforme: '', ambito: '', responsable5s: '', empresa: '',  obra: '', fecha: hoy(), autor: '', hallazgos: [] };
 
 const DB_NOMBRE = 'informe-fotografico-hys';
 function abrirDb() {
@@ -286,14 +320,24 @@ async function cargar() {
 }
 
 // ---------- Datos del informe ----------
-const campos = ['empresa', 'obra', 'fecha', 'autor'];
+const campos = ['empresa', 'obra', 'fecha', 'autor', 'responsable5s'];
 function pintarTipo() {
   document.querySelectorAll('#tipoInf button').forEach((b) => {
     b.setAttribute('aria-pressed', String(b.dataset.tipo === estado.tipoInforme));
   });
   const per = textoPeriodo();
   $('periodoTxt').textContent = per ? `Período: ${per} (según la fecha)` : '';
+  $('box5s').classList.toggle('hidden', !es5S());
+  document.querySelectorAll('#ambitoInf button').forEach((b) => {
+    b.setAttribute('aria-pressed', String(b.dataset.ambito === estado.ambito));
+  });
 }
+$('ambitoInf').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-ambito]');
+  if (!b) return;
+  estado.ambito = b.dataset.ambito;
+  pintarTipo(); guardar();
+});
 $('tipoInf').addEventListener('click', (e) => {
   const b = e.target.closest('[data-tipo]');
   if (!b) return;
@@ -333,10 +377,10 @@ function pintarLista() {
   const hs = estado.hallazgos;
   $('vacio').classList.toggle('hidden', hs.length > 0);
   $('lista').innerHTML = hs.map((h, i) => `
-    <div class="hall" style="border-left-color:${COLORES[h.color].hex}">
+    <div class="hall" style="border-left-color:${colorDe(h.color).hex}">
       <img src="${h.fotos[0] ? h.fotos[0].data : ''}" alt="">
       <div>
-        <span class="chip" style="background:${COLORES[h.color].hex}">${esc(COLORES[h.color].nombre)}</span>
+        <span class="chip" style="background:${colorDe(h.color).hex}">${esc(colorDe(h.color).nombre)}</span>
         <div class="t">${i + 1}. ${esc(h.texto)}</div>
         <div class="m">${h.fotos.length} foto(s) · ${esc(h.categoria)}</div>
         <div class="acc">
@@ -372,8 +416,8 @@ let form = null; // { id, riesgo, manual, esManual, comentario, color, fotos }
 function abrirModal(id) {
   const h = id ? estado.hallazgos.find((x) => x.id === id) : null;
   form = h
-    ? { id: h.id, riesgo: h.esManual ? null : { t: h.texto, n: h.normativa, c: h.categoria }, esManual: h.esManual, manual: h.esManual ? h.texto : '', comentario: h.comentario || '', color: h.color, fotos: h.fotos.slice() }
-    : { id: null, riesgo: null, esManual: false, manual: '', comentario: '', color: 'naranja', fotos: [] };
+    ? { id: h.id, riesgo: h.esManual ? null : { t: h.texto, n: h.normativa, c: h.categoria }, esManual: h.esManual, manual: h.esManual ? h.texto : '', comentario: h.comentario || '', color: h.color, sManual: h.esManual ? h.categoria : '', fotos: h.fotos.slice() }
+    : { id: null, riesgo: null, esManual: false, manual: '', comentario: '', color: es5S() ? 'verde' : 'naranja', fotos: [], sManual: '' };
   $('tituloModal').textContent = h ? 'Editar hallazgo' : 'Nuevo hallazgo';
   $('buscar').placeholder = es5S()
     ? 'Escribí una palabra: pañol, herramientas, orden, limpieza…'
@@ -382,6 +426,11 @@ function abrirModal(id) {
   $('buscar').value = '';
   $('manual').value = form.manual;
   $('comentario').value = form.comentario;
+  $('sManual').value = form.sManual && ORDEN_S.includes(form.sManual) ? form.sManual : '';
+  $('boxSManual').classList.toggle('hidden', !es5S());
+  $('lblComentario').textContent = es5S() ? 'Descripción de la foto *' : 'Comentario (opcional)';
+  $('comentario').placeholder = es5S() ? 'Describí qué se ve en la foto: qué se implementó, cómo está, qué falta…' : 'Detalle, ubicación, acción sugerida…';
+  $('tituloGrav').textContent = es5S() ? 'Estado' : 'Gravedad';
   $('errorModal').textContent = '';
   ['manual', 'comentario'].forEach((c) => $('sug-' + c).classList.add('hidden'));
   pintarModal();
@@ -401,6 +450,11 @@ $('btnNuevo').addEventListener('click', () => {
     $('tipoInf').scrollIntoView({ block: 'center' });
     return;
   }
+  if (es5S() && !estado.ambito) {
+    $('vacio').textContent = 'Elegí si el informe de 5S es de Obra o de Pañol (paso 1).';
+    $('ambitoInf').scrollIntoView({ block: 'center' });
+    return;
+  }
   abrirModal(null);
 });
 
@@ -412,8 +466,8 @@ function pintarModal() {
     $('elegido').innerHTML = `${esc(form.riesgo.t)}<small>${esc(form.riesgo.n)} · ${esc(form.riesgo.c)}</small>`;
   }
   pintarResultados();
-  $('grav').innerHTML = ORDEN.map((c) => `
-    <button type="button" data-color="${c}" aria-pressed="${form.color === c}" style="background:${COLORES[c].hex}">${esc(COLORES[c].nombre)}</button>`).join('');
+  $('grav').innerHTML = ordenActual().map((c) => `
+    <button type="button" data-color="${c}" aria-pressed="${form.color === c}" style="background:${coloresActuales()[c].hex}">${esc(coloresActuales()[c].nombre)}</button>`).join('');
   $('fotos').innerHTML = form.fotos.map((f, i) => `
     <div><img src="${f.data}" alt="Foto ${i + 1}"><button type="button" data-quitar="${i}" aria-label="Quitar foto">✕</button></div>`).join('');
 }
@@ -439,6 +493,7 @@ $('btnCambiar').addEventListener('click', () => { form.riesgo = null; pintarModa
 $('btnManual').addEventListener('click', () => { form.esManual = true; form.riesgo = null; pintarModal(); $('manual').focus(); });
 $('btnVolverLista').addEventListener('click', () => { form.esManual = false; pintarModal(); });
 $('manual').addEventListener('input', () => { form.manual = $('manual').value; });
+$('sManual').addEventListener('change', () => { form.sManual = $('sManual').value; });
 $('comentario').addEventListener('input', () => { form.comentario = $('comentario').value; });
 $('grav').addEventListener('click', (e) => {
   const b = e.target.closest('[data-color]');
@@ -467,9 +522,12 @@ $('fotos').addEventListener('click', (e) => {
 $('btnGuardar').addEventListener('click', () => {
   if (form.esManual && !form.manual.trim()) { $('errorModal').textContent = 'Escribí la observación.'; return; }
   if (!form.esManual && !form.riesgo) { $('errorModal').textContent = 'Elegí un ítem de la lista o escribilo vos.'; return; }
+  if (form.esManual && es5S() && !form.sManual) { $('errorModal').textContent = 'Elegí a qué S corresponde.'; return; }
+  if (es5S() && !form.comentario.trim()) { $('errorModal').textContent = 'Escribí la descripción de la foto.'; return; }
   if (form.fotos.length === 0) { $('errorModal').textContent = 'Sacá o elegí al menos una foto.'; return; }
+  if (es5S() && !COLORES_5S[form.color]) form.color = 'amarillo';
   const datos = form.esManual
-    ? { texto: form.manual.trim(), normativa: 'Observación manual', categoria: 'Otro', esManual: true }
+    ? { texto: form.manual.trim(), normativa: es5S() ? '5S - ' + AMBITOS[estado.ambito].nombre + ' (observación propia)' : 'Observación manual', categoria: es5S() ? form.sManual : 'Otro', esManual: true }
     : { texto: form.riesgo.t, normativa: form.riesgo.n, categoria: form.riesgo.c, esManual: false };
   Object.assign(datos, { comentario: form.comentario.trim(), color: form.color, fotos: form.fotos });
   if (form.id) {
@@ -504,7 +562,7 @@ async function obtenerModeloIA() {
 }
 async function mejorarTexto(texto) {
   const modelo = await obtenerModeloIA();
-  const r = await modelo.generateContent(es5S() ? 'Contexto: observación de una auditoría o implementación de 5S (Seiri, Seiton, Seiso, Seiketsu, Shitsuke) en obra.\nTexto: ' + texto : texto);
+  const r = await modelo.generateContent(es5S() ? 'Contexto: descripción de una foto de un informe de implementación de 5S (Seiri, Seiton, Seiso, Seiketsu, Shitsuke) en ' + (estado.ambito === 'panol' ? 'el pañol' : 'la obra') + '.\nTexto: ' + texto : texto);
   return r.response.text().trim().replace(/^["“”']+|["“”']+$/g, '');
 }
 document.addEventListener('click', async (e) => {
@@ -568,7 +626,11 @@ function armarPdf() {
   doc.setFont('helvetica', 'bold');
   doc.text(TIPOS_INFORME[estado.tipoInforme].titulo, PW - M, y + 6, { align: 'right' });
   doc.setFont('helvetica', 'normal');
-  doc.text(textoPeriodo() ? 'Período: ' + textoPeriodo() : 'Informe de visita técnica', PW - M, y + 12, { align: 'right' });
+  const tipoInf = TIPOS_INFORME[estado.tipoInforme];
+  const subtitulo = es5S()
+    ? `${tipoInf.sub} - ${AMBITOS[estado.ambito].nombre}${textoPeriodo() ? ' · Período: ' + textoPeriodo() : ''}`
+    : (textoPeriodo() ? 'Período: ' + textoPeriodo() : 'Informe de visita técnica');
+  doc.text(subtitulo, PW - M, y + 12, { align: 'right' });
   y += altoCab;
   doc.setDrawColor(...AZUL); doc.setLineWidth(1); doc.line(M, y, PW - M, y);
   y += 7;
@@ -587,14 +649,64 @@ function armarPdf() {
   if (estado.empresa) { dato('Empresa:', estado.empresa, M, AN / 2); }
   if (estado.autor) { dato('Realizado por:', estado.autor, M + AN / 2, AN / 2); }
   if (estado.empresa || estado.autor) y += 6;
+  if (es5S() && estado.responsable5s) {
+    dato(estado.ambito === 'panol' ? 'Pañolero / responsable 5S:' : 'Responsable 5S:', estado.responsable5s, M, AN);
+    y += 6;
+  }
   y += 2;
+
+  // Resumen por S (solo 5S)
+  let lista = estado.hallazgos;
+  if (es5S()) {
+    const filas = ORDEN_S.map((sNombre) => {
+      const hs = estado.hallazgos.filter((h) => h.categoria === sNombre);
+      const c = (k) => hs.filter((h) => h.color === k).length;
+      return { s: sNombre, impl: c('verde'), proc: c('amarillo'), no: c('rojo'), total: hs.length };
+    });
+    const tot = filas.reduce((a, f) => ({ impl: a.impl + f.impl, proc: a.proc + f.proc, no: a.no + f.no, total: a.total + f.total }), { impl: 0, proc: 0, no: 0, total: 0 });
+    const pct = (f) => (f.total ? Math.round((f.impl / f.total) * 100) + '%' : '-');
+    const cols = [AN * 0.34, AN * 0.14, AN * 0.13, AN * 0.15, AN * 0.10, AN * 0.14];
+    const cab = ['S', 'Implementado', 'En proceso', 'No implementado', 'Total', '% impl.'];
+    const fila = (vals, opts) => {
+      let x = M;
+      if (opts.fondo) { doc.setFillColor(...opts.fondo); doc.rect(M, y - 4.5, AN, 6.5, 'F'); }
+      doc.setFont('helvetica', opts.bold ? 'bold' : 'normal'); doc.setFontSize(8.5); doc.setTextColor(...(opts.color || [34, 34, 34]));
+      vals.forEach((v, i) => {
+        doc.text(String(v), i === 0 ? x + 2 : x + cols[i] / 2, y, i === 0 ? {} : { align: 'center' });
+        x += cols[i];
+      });
+      y += 6.5;
+    };
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(...AZUL);
+    doc.text('Resumen de implementación por S', M, y); y += 6;
+    fila(cab, { fondo: AZUL, color: [255, 255, 255], bold: true });
+    filas.forEach((f, i) => fila([limpiar(f.s), f.impl, f.proc, f.no, f.total, pct(f)], { fondo: i % 2 ? [244, 247, 250] : null }));
+    fila(['TOTAL', tot.impl, tot.proc, tot.no, tot.total, pct(tot)], { fondo: [227, 235, 243], bold: true });
+    y += 2;
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(...AZUL);
+    doc.text(`Nivel general de implementación: ${pct(tot)}`, M, y); y += 8;
+    // ordenar por S
+    lista = [];
+    ORDEN_S.forEach((sNombre) => lista.push(...estado.hallazgos.filter((h) => h.categoria === sNombre)));
+    lista.push(...estado.hallazgos.filter((h) => !ORDEN_S.includes(h.categoria)));
+  }
 
   // Filas: una por foto (igual que la app)
   const W1 = AN * 0.25, W2 = AN * 0.35, W3 = AN * 0.40, P = 3;
   let ilus = 1;
   doc.setLineWidth(0.2); doc.setDrawColor(224, 224, 224);
-  estado.hallazgos.forEach((h) => {
-    const col = COLORES[h.color];
+  let sActual = null;
+  lista.forEach((h) => {
+    const col = colorDe(h.color);
+    // Banda con el nombre de la S
+    if (es5S() && h.categoria !== sActual) {
+      sActual = h.categoria;
+      if (y + 40 > PH - M - 8) { doc.addPage(); y = M; }
+      doc.setFillColor(...AZUL); doc.rect(M, y, AN, 7, 'F');
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(255, 255, 255);
+      doc.text(limpiar(sActual), M + 3, y + 5);
+      y += 7;
+    }
     h.fotos.forEach((f, i) => {
       // Medir texto
       doc.setFontSize(9);
@@ -648,11 +760,12 @@ function armarPdf() {
   doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(34, 34, 34);
   doc.text('REFERENCIAS:', M, y);
   let rx = M + 24;
-  ORDEN.forEach((c) => {
-    doc.setFillColor(...COLORES[c].rgb); doc.rect(rx, y - 3, 3.5, 3.5, 'F');
+  ordenActual().forEach((c) => {
+    const cc = coloresActuales()[c];
+    doc.setFillColor(...cc.rgb); doc.rect(rx, y - 3, 3.5, 3.5, 'F');
     doc.setFont('helvetica', 'normal');
-    doc.text(COLORES[c].nombre, rx + 5, y);
-    rx += 5 + doc.getTextWidth(COLORES[c].nombre) + 6;
+    doc.text(cc.nombre, rx + 5, y);
+    rx += 5 + doc.getTextWidth(cc.nombre) + 6;
   });
 
   // Números de página
@@ -666,12 +779,13 @@ function armarPdf() {
 }
 
 function nombreArchivo() {
-  const base = `${TIPOS_INFORME[estado.tipoInforme].archivo} ${estado.obra || ''} ${String(estado.fecha || '').replace(/\//g, '-')}`;
+  const base = `${TIPOS_INFORME[estado.tipoInforme].archivo}${es5S() && estado.ambito ? ' ' + (estado.ambito === 'panol' ? 'Panol' : 'Obra') : ''} ${estado.obra || ''} ${String(estado.fecha || '').replace(/\//g, '-')}`;
   return base.replace(/[^\w\s\-áéíóúñÁÉÍÓÚÑ]/g, '').replace(/\s+/g, ' ').trim() + '.pdf';
 }
 
 function validar() {
-  if (!estado.tipoInforme) { $('estado').textContent = 'Elegí si es Informe quincenal o Reporte mensual (paso 1).'; $('tipoInf').scrollIntoView({ block: 'center' }); return false; }
+  if (!estado.tipoInforme) { $('estado').textContent = 'Elegí qué informe vas a hacer (paso 1).'; $('tipoInf').scrollIntoView({ block: 'center' }); return false; }
+  if (es5S() && !estado.ambito) { $('estado').textContent = 'Elegí si el informe de 5S es de Obra o de Pañol (paso 1).'; $('ambitoInf').scrollIntoView({ block: 'center' }); return false; }
   if (!estado.empresa.trim()) { $('estado').textContent = 'Completá la empresa en el paso 1.'; $('empresa').focus(); return false; }
   if (!estado.obra.trim()) { $('estado').textContent = 'Completá la obra o establecimiento en el paso 1.'; $('obra').focus(); return false; }
   if (estado.hallazgos.length === 0) { $('estado').textContent = 'Agregá al menos un hallazgo.'; return false; }
@@ -747,7 +861,7 @@ function armarDatos() {
     obraNormalizada: corta(estado.obra, 300).toLowerCase().replace(/\s+/g, ' '),
     fecha: corta(estado.fecha, 20),
     autor: corta(estado.autor, 150),
-    tipoInforme: estado.tipoInforme,
+    tipoInforme: es5S() ? `${estado.tipoInforme}_${estado.ambito}` : estado.tipoInforme,
     periodo: textoPeriodo(),
     cantidadHallazgos: estado.hallazgos.length,
     hallazgos: estado.hallazgos.slice(0, 300).map((h) => ({
@@ -789,6 +903,7 @@ async function enviarDatos(datos) {
 $('logoCab').src = LOGO_TOSUD.data;
 cargar().then(() => {
   if (!estado.informeId) { estado.informeId = nuevoId(); guardar(); }
+  if (estado.tipoInforme && !TIPOS_INFORME[estado.tipoInforme]) estado.tipoInforme = '';
   pintarDatos(); pintarLista();
   if (estado.pendientes && estado.pendientes.length) enviarDatos(null);
 });

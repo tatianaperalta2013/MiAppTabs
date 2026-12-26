@@ -34,8 +34,22 @@ const COLORES_HALLAZGO = {
   verde: { nombre: 'Segura', hex: '#00C853' },
 };
 
-const NOMBRE_INFORME_WEB = { quincenal: 'Quincenal', mensual: 'Mensual', foto5s: 'Fotográfico 5S', impl5s: 'Implementación 5S' };
-const CORTO_INFORME_WEB = { quincenal: 'Web Q', mensual: 'Web M', foto5s: 'Web 5S-F', impl5s: 'Web 5S-I' };
+const NOMBRE_INFORME_WEB = {
+  quincenal: 'Quincenal',
+  mensual: 'Mensual',
+  nueva5s_obra: '5S Nueva impl. · Obra',
+  nueva5s_panol: '5S Nueva impl. · Pañol',
+  mant5s_obra: '5S Mensual · Obra',
+  mant5s_panol: '5S Mensual · Pañol',
+};
+const CORTO_INFORME_WEB = {
+  quincenal: 'Web Q',
+  mensual: 'Web M',
+  nueva5s_obra: '5S-N Obra',
+  nueva5s_panol: '5S-N Pañol',
+  mant5s_obra: '5S-M Obra',
+  mant5s_panol: '5S-M Pañol',
+};
 const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 
 // ---------- utilidades ----------
@@ -501,8 +515,9 @@ export default function ReportesScreen() {
             <Chip activo={filtroInformeWeb === 'todos'} texto="Todos" onPress={() => setFiltroInformeWeb('todos')} />
             <Chip activo={filtroInformeWeb === 'quincenal'} texto="📅 Quincenal" onPress={() => setFiltroInformeWeb('quincenal')} />
             <Chip activo={filtroInformeWeb === 'mensual'} texto="🗓️ Mensual" onPress={() => setFiltroInformeWeb('mensual')} />
-            <Chip activo={filtroInformeWeb === 'foto5s'} texto="📷 Fotográfico 5S" onPress={() => setFiltroInformeWeb('foto5s')} />
-            <Chip activo={filtroInformeWeb === 'impl5s'} texto="🧹 Implementación 5S" onPress={() => setFiltroInformeWeb('impl5s')} />
+            {['nueva5s_obra', 'nueva5s_panol', 'mant5s_obra', 'mant5s_panol'].map((t) => (
+              <Chip key={t} activo={filtroInformeWeb === t} texto={`🧹 ${NOMBRE_INFORME_WEB[t]}`} onPress={() => setFiltroInformeWeb(t)} />
+            ))}
           </View>
         </>
       )}
