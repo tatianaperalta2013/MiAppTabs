@@ -121,6 +121,11 @@ header.top p{margin:6px 0 0;color:#b5d4f4;font-size:15px}
 .mS button[aria-pressed=true]{background:var(--c);color:#fff}
 .mO{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0}
 .mO button[aria-pressed=true]{border-color:var(--c);background:#fff;box-shadow:inset 0 0 0 1px var(--c)}
+.comp5{border:1px solid var(--li);border-radius:12px;padding:10px;margin-top:10px;background:#f8fafc}
+.compFila{display:grid;grid-template-columns:100px minmax(0,1fr);gap:6px;align-items:center;margin-top:6px;font-size:13px}
+.compBtns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.compBtns button{min-height:36px;padding:2px;font-size:11.5px;line-height:1.15;background:#fff;color:var(--ink);border:1.5px solid var(--li)}
+.compBtns button[aria-pressed=true]{background:var(--c);border-color:var(--c);color:#fff}
 .mQuitar{background:#fde8e8;color:#b3261e;min-height:34px;font-size:13px;margin-top:6px}
 .estados{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}
 .estados button{background:#f1f4f8;color:var(--ink);border:2px solid transparent;font-size:13px;min-height:44px;padding:0 4px}
@@ -840,7 +845,7 @@ const nuevoAmb = () => {
 function s5() {
   // formato nuevo; si había uno viejo guardado, se reemplaza
   if (!estado.s5 || !estado.s5.panol || !estado.s5.panol.s || !estado.s5.panol.s.seiri.hechos) estado.s5 = { panol: nuevoAmb(), obra: nuevoAmb() };
-  ['panol', 'obra'].forEach((a) => { if (!estado.s5[a].mensual) estado.s5[a].mensual = []; });
+  ['panol', 'obra'].forEach((a) => { if (!estado.s5[a].mensual) estado.s5[a].mensual = []; if (!estado.s5[a].comp) estado.s5[a].comp = {}; });
   return estado.s5;
 }
 const esNueva = () => estado.tipoInforme === 'nueva5s';
@@ -861,6 +866,11 @@ function miniaturas(amb, sk, lista) {
       <button type="button" class="btnSec" data-gal5="${amb}|${sk}|${lista}">Galería</button>
     </div>`;
 }
+const COMP5 = {
+  mejoro: { t: 'Se mejoró', c: '#00A854', rgb: [0, 168, 84] },
+  mantuvo: { t: 'Se mantuvo', c: '#1E88E5', rgb: [30, 136, 229] },
+  no: { t: 'No se pudo mantener', c: '#E30613', rgb: [227, 6, 19] },
+};
 function pintarMensual5S() {
   const d = s5();
   $('paso5s').innerHTML = AMB5.map((a) => {
@@ -884,6 +894,11 @@ function pintarMensual5S() {
       <h2>${a.n} <span class="avance">${x.mensual.length} foto(s)</span></h2>
       <label class="incl"><input type="checkbox" data-inc5="${a.k}" ${x.incluir ? 'checked' : ''}> Incluir ${a.k === 'panol' ? 'el pañol' : 'la obra'} en este informe</label>
       <div class="${x.incluir ? '' : 'hidden'}">
+        <div class="comp5">
+          <div class="mLbl">Comparado con el mes anterior</div>
+          ${S_LISTA.map((sx) => `<div class="compFila"><span style="color:${sx.hex}"><b>${sx.num}</b> ${sx.n}</span>
+            <div class="compBtns">${Object.entries(COMP5).map(([k, c]) => `<button type="button" data-cp5="${a.k}|${sx.k}|${k}" aria-pressed="${x.comp[sx.k] === k}" style="--c:${c.c}">${c.t}</button>`).join('')}</div></div>`).join('')}
+        </div>
         ${lista || '<p class="ayuda" style="margin-top:10px">Todavía no hay fotos.</p>'}
         <div class="dosBtn" style="margin-top:10px">
           <button type="button" class="btnAz" data-cam5="${a.k}|mensual">📷 Sacar foto</button>
@@ -957,8 +972,9 @@ $('paso5s').addEventListener('click', (e) => {
   if (cam) { destino5 = cam.dataset.cam5.split('|'); inCam5.click(); }
   if (gal) { destino5 = gal.dataset.gal5.split('|'); inGal5.click(); }
   if (q) { const [a, k, l, i] = q.dataset.q5.split('|'); s5()[a].s[k][l].splice(+i, 1); guardar(); pintar5S(); }
-  const ms = e.target.closest('[data-ms5]'), mo = e.target.closest('[data-mo5]'), mq = e.target.closest('[data-mq5]');
-  if (ms || mo || mq) {
+  const ms = e.target.closest('[data-ms5]'), mo = e.target.closest('[data-mo5]'), mq = e.target.closest('[data-mq5]'), cp = e.target.closest('[data-cp5]');
+  if (ms || mo || mq || cp) {
+    if (cp) { const [a, k, v] = cp.dataset.cp5.split('|'); const c = s5()[a].comp; c[k] = c[k] === v ? '' : v; }
     if (ms) { const [a, i, k] = ms.dataset.ms5.split('|'); s5()[a].mensual[+i].s = k; }
     if (mo) { const [a, i, v] = mo.dataset.mo5.split('|'); s5()[a].mensual[+i].ok = v === '1'; }
     if (mq) { const [a, i] = mq.dataset.mq5.split('|'); s5()[a].mensual.splice(+i, 1); }
@@ -1121,6 +1137,34 @@ function armarPdfMensual5S() {
     doc.text(`${mej} A MEJORAR`, PW - M - 18, y + 6.6, { align: 'center' });
     y += 14;
   });
+  // comparativa con el mes anterior
+  if (inc.some((a) => S_LISTA.some((sx) => s5()[a.k].comp[sx.k]))) {
+    y += 3;
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(...NAVY);
+    doc.text('Comparado con el mes anterior', M, y); y += 4;
+    const c0 = 26, cw5 = (AN - c0) / 5;
+    S_LISTA.forEach((sx, i) => {
+      doc.setFillColor(...sx.rgb); doc.roundedRect(M + c0 + i * cw5 + 1, y, cw5 - 2, 6, 1.5, 1.5, 'F');
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5); doc.setTextColor(255, 255, 255);
+      doc.text(`${sx.num} ${sx.n}`, M + c0 + i * cw5 + cw5 / 2, y + 4.1, { align: 'center' });
+    });
+    y += 8;
+    inc.forEach((a) => {
+      doc.setFillColor(...CLARO); doc.roundedRect(M, y, AN, 9, 2, 2, 'F');
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor(...NAVY); doc.text(a.n, M + 3, y + 6);
+      S_LISTA.forEach((sx, i) => {
+        const v = COMP5[s5()[a.k].comp[sx.k]], cx = M + c0 + i * cw5;
+        if (v) {
+          doc.setFillColor(...v.rgb); doc.roundedRect(cx + 1.5, y + 1.8, cw5 - 3, 5.4, 2.5, 2.5, 'F');
+          doc.setFont('helvetica', 'bold'); doc.setFontSize(v.t.length > 12 ? 5.6 : 7); doc.setTextColor(255, 255, 255);
+          doc.text(v.t.toUpperCase(), cx + cw5 / 2, y + 5.4, { align: 'center' });
+        } else {
+          doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(...GRIS); doc.text('—', cx + cw5 / 2, y + 6, { align: 'center' });
+        }
+      });
+      y += 11;
+    });
+  }
   // fotos seguidas de a dos (sin cortar por sector), cada una con su etiqueta de sector
   const nuevaPag = () => { doc.addPage(); y = TOP + 2; };
   nuevaPag();
