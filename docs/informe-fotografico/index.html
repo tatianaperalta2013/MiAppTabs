@@ -509,7 +509,8 @@ document.addEventListener('click', async (e) => {
     caja.dataset.texto = nuevo;
   } catch (err) {
     console.log('IA:', err);
-    caja.innerHTML = '<p>No se pudo mejorar el texto en este momento. Podés seguir con el tuyo.</p>';
+    caja.innerHTML = '<p>No se pudo mejorar el texto en este momento. Podés seguir con el tuyo.</p><small class="detErr"></small>';
+    caja.querySelector('.detErr').textContent = 'Detalle técnico: ' + String((err && (err.code || '')) + ' ' + (err && err.message ? err.message : err)).slice(0, 300);
   }
   caja.classList.remove('hidden');
   b.disabled = false;
