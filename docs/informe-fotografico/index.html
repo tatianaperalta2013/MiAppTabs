@@ -139,6 +139,7 @@ header.top p{margin:6px 0 0;color:#b5d4f4;font-size:15px}
 
 <style>
 .estado{font-size:14px;color:var(--mu);text-align:center;margin:8px 0 0;min-height:1.5em}
+.estado.error{color:#b3261e;background:#fde8e8;border:2px solid #b3261e;border-radius:10px;padding:10px;font-weight:700;font-size:15px}
 .acciones{display:grid;gap:10px}
 .aviso{font-size:13px;color:var(--mu);background:#f3f6f9;border-radius:10px;padding:10px 12px;margin:12px 0 0}
 </style>
@@ -1002,9 +1003,8 @@ function validar5S() {
   for (const a of inc) {
     const x = s5()[a.k];
     const fotos = S_LISTA.reduce((t, sx) => t + x.s[sx.k].antes.length + x.s[sx.k].despues.length, 0);
-    if (!fotos) return `${a.n}: cargá al menos una foto.`;
-    const sinFrase = S_LISTA.filter((sx) => (x.s[sx.k].antes.length || x.s[sx.k].despues.length) && !x.s[sx.k].frase.trim());
-    if (sinFrase.length) return `${a.n}: escribí una frase corta en ${sinFrase.map((sx) => sx.num).join(', ')}.`;
+    const tildados = S_LISTA.reduce((t, sx) => t + x.s[sx.k].hechos.length, 0);
+    if (!fotos && !tildados) return `${a.n}: tildá al menos un punto implementado o cargá una foto (o destildá "Incluir").`;
   }
   return '';
 }
@@ -1190,7 +1190,7 @@ function armarPdf5S() {
   const portadaFoto = portadaRecortada;
 
   // ---------- PORTADA ----------
-  doc.setFillColor(...NAVY); doc.rect(0, 0, PW, 128, 'F');
+  doc.setFillColor(...NAVY); doc.rect(0, 0, PW, 158, 'F');
   if (portadaFoto) {
     doc.addImage(portadaFoto.data, 'JPEG', 0, 0, PW, 128);
     doc.setFillColor(...NAVY); doc.rect(0, 128, PW, 30, 'F');
@@ -1361,13 +1361,20 @@ function nombreArchivo() {
   return base.replace(/[^\w\s\-áéíóúñÁÉÍÓÚÑ]/g, '').replace(/\s+/g, ' ').trim() + '.pdf';
 }
 
+function aviso(msg) {
+  const e = $('estado'); e.textContent = '⚠️ ' + msg; e.classList.add('error');
+  e.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  setTimeout(() => alert(msg), 50);
+  return false;
+}
 function validar() {
-  if (!estado.tipoInforme) { $('estado').textContent = 'Elegí qué informe vas a hacer (paso 1).'; $('tipoInf').scrollIntoView({ block: 'center' }); return false; }
-  if (!estado.empresa.trim()) { $('estado').textContent = 'Completá la empresa en el paso 1.'; $('empresa').focus(); return false; }
-  if (!estado.obra.trim()) { $('estado').textContent = 'Completá la obra o establecimiento en el paso 1.'; $('obra').focus(); return false; }
-  if (es5S()) { const e5 = validar5S(); if (e5) { $('estado').textContent = e5; return false; } }
-  else if (estado.hallazgos.length === 0) { $('estado').textContent = 'Agregá al menos un hallazgo.'; return false; }
-  if (!window.jspdf) { $('estado').textContent = 'No se pudo cargar el generador de PDF. Revisá la conexión y recargá la página.'; return false; }
+  $('estado').classList.remove('error');
+  if (!estado.tipoInforme) return aviso('Elegí qué informe vas a hacer (paso 1).');
+  if (!estado.empresa.trim()) return aviso('Completá la empresa en el paso 1.');
+  if (!estado.obra.trim()) return aviso('Completá la obra o establecimiento en el paso 1.');
+  if (es5S()) { const e5 = validar5S(); if (e5) return aviso(e5); }
+  else if (estado.hallazgos.length === 0) return aviso('Agregá al menos un hallazgo.');
+  if (!window.jspdf) return aviso('No se pudo cargar el generador de PDF. Revisá la conexión y recargá la página.');
   return true;
 }
 
@@ -1391,7 +1398,7 @@ $('btnPdf').addEventListener('click', () => {
           : 'Listo: el PDF quedó en Descargas. Los datos se van a enviar cuando haya conexión.';
       });
     } catch (err) {
-      $('estado').textContent = 'No se pudo generar el PDF: ' + err.message;
+      aviso('No se pudo generar el PDF: ' + err.message);
     }
   }, 50);
 });
