@@ -104,6 +104,16 @@ header.top p{margin:6px 0 0;color:#b5d4f4;font-size:15px}
 .marco{border:3px solid;border-radius:10px;padding:8px;margin-top:8px}
 .marco.antes{border-color:#E30613}.marco.despues{border-color:#00A651}
 .marco b{font-size:13px}
+.avance{font-size:14px;background:#e3ebf3;color:var(--az);border-radius:20px;padding:4px 10px}
+.sCard{border:1px solid var(--li);border-left:6px solid;border-radius:12px;padding:12px;margin-top:12px;background:#fff}
+.sTit{font-weight:700;font-size:17px;color:var(--az);display:flex;align-items:center;gap:8px}
+.sTit small{font-weight:500;color:var(--mu);font-size:14px}
+.sNum{color:#fff;border-radius:8px;padding:2px 8px;font-size:14px}
+.estados{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}
+.estados button{background:#f1f4f8;color:var(--ink);border:2px solid transparent;font-size:13px;min-height:44px;padding:0 4px}
+.estados button[aria-pressed=true]{border-color:var(--c);background:#fff;box-shadow:inset 0 0 0 1px var(--c)}
+.ad{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.ad .dosBtn{grid-template-columns:1fr}
 .mens{display:grid;grid-template-columns:110px minmax(0,1fr);gap:10px;border:1px solid var(--li);border-radius:12px;padding:10px;margin-top:10px;background:#fff}
 .mens img{width:110px;height:110px;object-fit:cover;border-radius:8px}
 .mens textarea{min-height:80px}
@@ -776,92 +786,82 @@ function armarPdf() {
 
 // =================== INFORMES 5S (pañol y obra en un mismo informe) ===================
 const S_LISTA = [
-  { k: 'seiri', n: 'Seleccionar (Seiri)', ph: 'Ej: Se evaluó el stock, se separó lo que no se usa y se le colocó tarjeta roja. Lo innecesario se envió al depósito.' },
-  { k: 'seiton', n: 'Ordenar (Seiton)', ph: 'Ej: Se asignó un lugar a cada herramienta y material, con etiquetas, estantes por color y línea amarilla demarcatoria.' },
-  { k: 'seiso', n: 'Limpiar (Seiso)', ph: 'Ej: Se instauró un plan de limpieza diario con su instructivo y registro de limpieza.' },
-  { k: 'seiketsu', n: 'Estandarizar (Seiketsu)', ph: 'Ej: Se estandarizaron etiquetas, colores y señalización del sector.' },
-  { k: 'shitsuke', n: 'Sostener (Shitsuke)', ph: 'Ej: Se capacitó al personal y se definió un control periódico con la auditoría 5S.' },
+  { k: 'seiri', num: '1S', n: 'Seiri', es: 'Clasificar', rgb: [229, 57, 53], hex: '#E53935', ph: 'Ej: Se retiró lo innecesario con tarjeta roja' },
+  { k: 'seiton', num: '2S', n: 'Seiton', es: 'Ordenar', rgb: [251, 140, 0], hex: '#FB8C00', ph: 'Ej: Cada herramienta tiene su lugar identificado' },
+  { k: 'seiso', num: '3S', n: 'Seiso', es: 'Limpiar', rgb: [249, 168, 37], hex: '#F9A825', ph: 'Ej: Limpieza diaria con plan y registro' },
+  { k: 'seiketsu', num: '4S', n: 'Seiketsu', es: 'Estandarizar', rgb: [67, 160, 71], hex: '#43A047', ph: 'Ej: Etiquetas y colores iguales en todo el sector' },
+  { k: 'shitsuke', num: '5S', n: 'Shitsuke', es: 'Sostener', rgb: [30, 136, 229], hex: '#1E88E5', ph: 'Ej: Control semanal con la auditoría 5S' },
 ];
+const ESTADOS_5S = {
+  logrado: { n: 'Logrado', icono: '✅', pct: 100, rgb: [0, 168, 84], hex: '#00A854', color: 'verde' },
+  proceso: { n: 'En proceso', icono: '🟡', pct: 50, rgb: [245, 166, 35], hex: '#F5A623', color: 'amarillo' },
+  pendiente: { n: 'Pendiente', icono: '🔴', pct: 0, rgb: [227, 6, 19], hex: '#E30613', color: 'rojo' },
+};
 const AMB5 = [
-  { k: 'panol', n: 'PAÑOL', sector: 'el sector del pañol, que es una de las áreas clave de almacenamiento y distribución de herramientas y materiales' },
-  { k: 'obra', n: 'OBRA', sector: 'la obra en general (áreas de trabajo, circulación, acopios, comedor y oficina técnica)' },
+  { k: 'panol', n: 'PAÑOL', nombre: 'Pañol' },
+  { k: 'obra', n: 'OBRA', nombre: 'Obra' },
 ];
-const nuevoAmb = () => ({ incluir: true, equipo: '', textos: {}, antesFecha: '', antes: [], despuesFecha: '', despues: [], anexo: [], mensual: [] });
+const nuevoAmb = () => {
+  const s = {};
+  S_LISTA.forEach((x) => { s[x.k] = { estado: '', frase: '', antes: [], despues: [] }; });
+  return { incluir: true, equipo: '', s };
+};
 function s5() {
-  if (!estado.s5) estado.s5 = { panol: nuevoAmb(), obra: nuevoAmb() };
+  // formato nuevo; si había uno viejo guardado, se reemplaza
+  if (!estado.s5 || !estado.s5.panol || !estado.s5.panol.s) estado.s5 = { panol: nuevoAmb(), obra: nuevoAmb() };
   return estado.s5;
 }
 const esNueva = () => estado.tipoInforme === 'nueva5s';
+const avanceAmb = (a) => {
+  const marcadas = S_LISTA.filter((x) => s5()[a].s[x.k].estado);
+  if (!marcadas.length) return null;
+  return Math.round(marcadas.reduce((t, x) => t + ESTADOS_5S[s5()[a].s[x.k].estado].pct, 0) / marcadas.length);
+};
 
-function miniaturas(amb, lista) {
-  return `<div class="fotos">${s5()[amb][lista].map((f, i) => `
-    <div><img src="${f.data}" alt="Foto ${i + 1}"><button type="button" data-q5="${amb}|${lista}|${i}" aria-label="Quitar foto">✕</button></div>`).join('')}</div>
+function miniaturas(amb, sk, lista) {
+  return `<div class="fotos">${s5()[amb].s[sk][lista].map((f, i) => `
+    <div><img src="${f.data}" alt="Foto ${i + 1}"><button type="button" data-q5="${amb}|${sk}|${lista}|${i}" aria-label="Quitar foto">✕</button></div>`).join('')}</div>
     <div class="dosBtn">
-      <button type="button" class="btnAz" data-cam5="${amb}|${lista}">Sacar foto</button>
-      <button type="button" class="btnSec" data-gal5="${amb}|${lista}">Elegir de galería</button>
+      <button type="button" class="btnAz" data-cam5="${amb}|${sk}|${lista}">📷 Sacar foto</button>
+      <button type="button" class="btnSec" data-gal5="${amb}|${sk}|${lista}">Galería</button>
     </div>`;
-}
-function iaBtn(id) {
-  return `<button type="button" class="btnIA" data-ia="${id}">✨ Mejorar redacción con IA</button><div class="sugIA hidden" id="sug-${id}"></div>`;
 }
 function pintar5S() {
   const d = s5();
-  const num = 2;
-  $('paso5s').innerHTML = AMB5.map((a, ai) => {
+  $('paso5s').innerHTML = AMB5.map((a) => {
     const x = d[a.k];
-    let cuerpo = '';
-    if (esNueva()) {
-      cuerpo = `
-        <label>Equipo</label>
-        <input data-c5="${a.k}|equipo" value="${esc(x.equipo)}" placeholder="${a.k === 'panol' ? 'Ej: Pañolero y equipo de trabajo' : 'Ej: Capataz y equipo de obra'}">
-        <h3>Qué se hizo en cada S</h3>
-        ${S_LISTA.map((sx) => `
-          <label for="t5-${a.k}-${sx.k}">${sx.n}</label>
-          <textarea id="t5-${a.k}-${sx.k}" data-t5="${a.k}|${sx.k}" rows="3" placeholder="${esc(sx.ph)}">${esc(x.textos[sx.k] || '')}</textarea>
-          ${iaBtn(`t5-${a.k}-${sx.k}`)}`).join('')}
-        <h3>Registro fotográfico antes y después</h3>
-        <div class="marco antes"><b style="color:#E30613">ANTES</b>
-          <label>Fecha de la foto</label><input data-c5="${a.k}|antesFecha" value="${esc(x.antesFecha)}" placeholder="dd/mm/aaaa" inputmode="numeric">
-          ${miniaturas(a.k, 'antes')}
-        </div>
-        <div class="marco despues"><b style="color:#00A651">DESPUÉS</b>
-          <label>Fecha de la foto</label><input data-c5="${a.k}|despuesFecha" value="${esc(x.despuesFecha)}" placeholder="dd/mm/aaaa" inputmode="numeric">
-          ${miniaturas(a.k, 'despues')}
-        </div>
-        <h3>Anexo (opcional)</h3>
-        <p class="ayuda">Fotos de planillas: tarjeta roja, plan de limpieza, registro de ubicación, etiquetas…</p>
-        ${miniaturas(a.k, 'anexo')}`;
-    } else {
-      cuerpo = `
-        <h3>Fotos del mes</h3>
-        <p class="ayuda">Cada foto lleva una descripción de lo que se ve.</p>
-        ${x.mensual.map((m, i) => `
-          <div class="mens">
-            <div><img src="${m.data}" alt="Foto ${i + 1}"><button type="button" class="quitar" data-qm5="${a.k}|${i}">Quitar</button></div>
-            <div>
-              <label for="m5-${a.k}-${i}">Descripción de la foto *</label>
-              <textarea id="m5-${a.k}-${i}" data-m5="${a.k}|${i}" placeholder="Describí qué se ve: orden, limpieza, señalización, qué se mejoró o qué falta…">${esc(m.desc || '')}</textarea>
-              ${iaBtn(`m5-${a.k}-${i}`)}
-            </div>
-          </div>`).join('')}
-        <div class="dosBtn" style="margin-top:10px">
-          <button type="button" class="btnAz" data-cam5="${a.k}|mensual">Sacar foto</button>
-          <button type="button" class="btnSec" data-gal5="${a.k}|mensual">Elegir de galería</button>
+    const av = avanceAmb(a.k);
+    const cuerpo = `
+      <label>Equipo</label>
+      <input data-c5="${a.k}|equipo" value="${esc(x.equipo)}" placeholder="${a.k === 'panol' ? 'Ej: Pañolero y equipo de trabajo' : 'Ej: Capataz y equipo de obra'}">
+      ${S_LISTA.map((sx) => {
+        const v = x.s[sx.k];
+        return `
+        <div class="sCard" style="border-left-color:${sx.hex}">
+          <div class="sTit"><span class="sNum" style="background:${sx.hex}">${sx.num}</span> ${sx.n} <small>· ${sx.es}</small></div>
+          <div class="estados">${Object.entries(ESTADOS_5S).map(([k, e]) => `
+            <button type="button" data-e5="${a.k}|${sx.k}|${k}" aria-pressed="${v.estado === k}" style="--c:${e.hex}">${e.icono} ${e.n}</button>`).join('')}</div>
+          <label for="f5-${a.k}-${sx.k}">Frase corta</label>
+          <textarea id="f5-${a.k}-${sx.k}" data-f5="${a.k}|${sx.k}" rows="2" placeholder="${esc(sx.ph)}">${esc(v.frase)}</textarea>
+          <button type="button" class="btnIA" data-ia="f5-${a.k}-${sx.k}">✨ Mejorar redacción con IA</button><div class="sugIA hidden" id="sug-f5-${a.k}-${sx.k}"></div>
+          ${esNueva() ? `
+            <div class="ad">
+              <div class="marco antes"><b style="color:#E30613">ANTES</b>${miniaturas(a.k, sx.k, 'antes')}</div>
+              <div class="marco despues"><b style="color:#00A651">DESPUÉS</b>${miniaturas(a.k, sx.k, 'despues')}</div>
+            </div>` : `<div class="marco despues"><b style="color:#1a3a5c">FOTOS DEL MES</b>${miniaturas(a.k, sx.k, 'despues')}</div>`}
         </div>`;
-    }
+      }).join('')}`;
     return `<section class="paso amb5s">
-      <h2>${a.n}</h2>
+      <h2>${a.n} <span class="avance">${av === null ? '' : 'Avance ' + av + '%'}</span></h2>
       <label class="incl"><input type="checkbox" data-inc5="${a.k}" ${x.incluir ? 'checked' : ''}> Incluir ${a.k === 'panol' ? 'el pañol' : 'la obra'} en este informe</label>
       <div class="${x.incluir ? '' : 'hidden'}">${cuerpo}</div>
     </section>`;
   }).join('');
 }
-// edición de textos (sin volver a dibujar, para no perder el foco)
 $('paso5s').addEventListener('input', (e) => {
   const t = e.target;
   if (t.dataset.c5) { const [a, c] = t.dataset.c5.split('|'); s5()[a][c] = t.value; }
-  if (t.dataset.t5) { const [a, k] = t.dataset.t5.split('|'); s5()[a].textos[k] = t.value; }
-  if (t.dataset.m5) { const [a, i] = t.dataset.m5.split('|'); s5()[a].mensual[+i].desc = t.value; }
+  if (t.dataset.f5) { const [a, k] = t.dataset.f5.split('|'); s5()[a].s[k].frase = t.value; }
   guardar();
 });
 $('paso5s').addEventListener('change', (e) => {
@@ -874,25 +874,26 @@ const inGal5 = document.createElement('input'); inGal5.type = 'file'; inGal5.acc
 document.body.append(inCam5, inGal5);
 $('paso5s').addEventListener('click', (e) => {
   const cam = e.target.closest('[data-cam5]'), gal = e.target.closest('[data-gal5]');
-  const q = e.target.closest('[data-q5]'), qm = e.target.closest('[data-qm5]');
+  const q = e.target.closest('[data-q5]'), es = e.target.closest('[data-e5]');
   if (cam) { destino5 = cam.dataset.cam5.split('|'); inCam5.click(); }
   if (gal) { destino5 = gal.dataset.gal5.split('|'); inGal5.click(); }
-  if (q) { const [a, l, i] = q.dataset.q5.split('|'); s5()[a][l].splice(+i, 1); guardar(); pintar5S(); }
-  if (qm) { const [a, i] = qm.dataset.qm5.split('|'); s5()[a].mensual.splice(+i, 1); guardar(); pintar5S(); }
+  if (q) { const [a, k, l, i] = q.dataset.q5.split('|'); s5()[a].s[k][l].splice(+i, 1); guardar(); pintar5S(); }
+  if (es) {
+    const [a, k, v] = es.dataset.e5.split('|');
+    s5()[a].s[k].estado = v; guardar();
+    const y0 = window.scrollY; pintar5S(); window.scrollTo(0, y0);
+  }
 });
 async function sumarFotos5(e) {
   const archivos = Array.from(e.target.files || []);
   e.target.value = '';
   if (!destino5) return;
-  const [a, l] = destino5;
+  const [a, k, l] = destino5;
   for (const f of archivos) {
-    try {
-      const img = await achicarImagen(f, 1400, 'image/jpeg');
-      if (l === 'mensual') s5()[a].mensual.push(Object.assign(img, { desc: '' }));
-      else s5()[a][l].push(img);
-    } catch (err) { /* foto ilegible */ }
+    try { s5()[a].s[k][l].push(await achicarImagen(f, 1400, 'image/jpeg')); } catch (err) { /* foto ilegible */ }
   }
-  guardar(); pintar5S();
+  guardar();
+  const y0 = window.scrollY; pintar5S(); window.scrollTo(0, y0);
 }
 inCam5.addEventListener('change', sumarFotos5);
 inGal5.addEventListener('change', sumarFotos5);
@@ -903,13 +904,12 @@ function validar5S() {
   if (!inc.length) return 'Incluí al menos el pañol o la obra.';
   for (const a of inc) {
     const x = s5()[a.k];
-    if (esNueva()) {
-      const algo = S_LISTA.some((sx) => (x.textos[sx.k] || '').trim()) || x.antes.length || x.despues.length;
-      if (!algo) return `Completá ${a.n}: escribí qué se hizo en las S o cargá fotos (o destildá "Incluir").`;
-    } else {
-      if (!x.mensual.length) return `Cargá al menos una foto en ${a.n} (o destildá "Incluir").`;
-      if (x.mensual.some((m) => !(m.desc || '').trim())) return `Falta la descripción de alguna foto en ${a.n}.`;
-    }
+    const sin = S_LISTA.filter((sx) => !x.s[sx.k].estado);
+    if (sin.length) return `${a.n}: marcá el avance de ${sin.map((sx) => sx.num).join(', ')} (o destildá "Incluir").`;
+    const fotos = S_LISTA.reduce((t, sx) => t + x.s[sx.k].antes.length + x.s[sx.k].despues.length, 0);
+    if (!fotos) return `${a.n}: cargá al menos una foto.`;
+    const sinFrase = S_LISTA.filter((sx) => (x.s[sx.k].antes.length || x.s[sx.k].despues.length) && !x.s[sx.k].frase.trim());
+    if (sinFrase.length) return `${a.n}: escribí una frase corta en ${sinFrase.map((sx) => sx.num).join(', ')}.`;
   }
   return '';
 }
@@ -918,17 +918,18 @@ function datos5S() {
   const out = [];
   ambIncluidos().forEach((a) => {
     const x = s5()[a.k];
-    const norma = '5S - ' + (a.k === 'panol' ? 'Pañol' : 'Obra');
-    if (esNueva()) {
-      S_LISTA.forEach((sx) => {
-        const t = (x.textos[sx.k] || '').trim();
-        if (t) out.push({ texto: t.slice(0, 1000), normativa: norma, categoria: sx.n, color: 'verde', comentario: '', cantidadFotos: 0 });
+    S_LISTA.forEach((sx) => {
+      const v = x.s[sx.k];
+      if (!v.estado) return;
+      out.push({
+        texto: (v.frase.trim() || `${sx.num} ${sx.n} - ${ESTADOS_5S[v.estado].n}`).slice(0, 1000),
+        normativa: '5S - ' + a.nombre,
+        categoria: `${sx.num} ${sx.n} - ${sx.es}`,
+        color: ESTADOS_5S[v.estado].color,
+        comentario: ESTADOS_5S[v.estado].n,
+        cantidadFotos: v.antes.length + v.despues.length,
       });
-      out.push({ texto: 'Registro fotográfico antes y después', normativa: norma, categoria: 'Registro fotográfico', color: 'verde',
-        comentario: `Antes: ${x.antes.length} foto(s) ${x.antesFecha || ''} · Después: ${x.despues.length} foto(s) ${x.despuesFecha || ''}`.trim(), cantidadFotos: x.antes.length + x.despues.length });
-    } else {
-      x.mensual.forEach((m) => out.push({ texto: (m.desc || '').trim().slice(0, 1000), normativa: norma, categoria: 'Mantenimiento 5S', color: 'verde', comentario: '', cantidadFotos: 1 }));
-    }
+    });
   });
   return out.slice(0, 300);
 }
@@ -936,141 +937,162 @@ function datos5S() {
 function armarPdf5S() {
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
-  const PW = 210, PH = 297, M = 15, AN = PW - 2 * M, TOP = 40, BOT = PH - 24;
-  const titulo = esNueva() ? 'IMPLEMENTACIÓN DEL PROCEDIMIENTO DE TRABAJO SEGURO 5S' : 'INFORME MENSUAL 5S - MANTENIMIENTO DE LA IMPLEMENTACIÓN';
+  const PW = 210, PH = 297, M = 14, AN = PW - 2 * M, TOP = 24, BOT = PH - 18;
+  const NAVY = [16, 42, 70], GRIS = [110, 122, 138], CLARO = [240, 244, 248];
+  const titulo = esNueva() ? 'IMPLEMENTACIÓN 5S' : 'INFORME MENSUAL 5S';
+  const sub = esNueva() ? 'Procedimiento de trabajo seguro 5S' : `Mantenimiento de la implementación${textoPeriodo() ? ' · ' + textoPeriodo() : ''}`;
   let y = TOP;
   const nuevaPag = () => { doc.addPage(); y = TOP; };
   const espacio = (h) => { if (y + h > BOT) nuevaPag(); };
-  const parrafo = (txt, tam, estilo, color, sangria) => {
-    doc.setFont('helvetica', estilo || 'normal'); doc.setFontSize(tam || 10.5); doc.setTextColor(...(color || [34, 34, 34]));
-    const lineas = doc.splitTextToSize(limpiar(txt), AN - (sangria || 0));
-    const alto = (tam || 10.5) * 0.45;
-    lineas.forEach((l) => { espacio(alto); doc.text(l, M + (sangria || 0), y); y += alto; });
-    y += 2;
+  const fit = (f, w, h) => { const k = Math.min(w / f.w, h / f.h); return { w: f.w * k, h: f.h * k }; };
+  const foto = (f, x, yy, w, h) => { const d = fit(f, w, h); doc.addImage(f.data, 'JPEG', x + (w - d.w) / 2, yy + (h - d.h) / 2, d.w, d.h); };
+  const barra = (x, yy, w, h, pct, rgb) => {
+    doc.setFillColor(226, 232, 240); doc.roundedRect(x, yy, w, h, h / 2, h / 2, 'F');
+    if (pct > 0) { doc.setFillColor(...rgb); doc.roundedRect(x, yy, Math.max(h, w * pct / 100), h, h / 2, h / 2, 'F'); }
   };
-  const banda = (txt) => {
-    espacio(14);
-    doc.setFillColor(...AZUL); doc.rect(M, y, AN, 8, 'F');
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(255, 255, 255);
-    doc.text(limpiar(txt), M + 3, y + 5.6); y += 13;
-  };
-  // grilla de fotos: 2 por fila
-  const grilla = (fotos, colorMarco, descripciones) => {
-    const gap = 4, cw = (AN - gap) / 2, maxH = 68;
-    for (let i = 0; i < fotos.length; i += 2) {
-      const par = fotos.slice(i, i + 2);
-      const dims = par.map((f) => { const k = Math.min((cw - 4) / f.w, maxH / f.h); return { w: f.w * k, h: f.h * k }; });
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(9);
-      const textos = par.map((f, j) => (descripciones ? doc.splitTextToSize(limpiar(descripciones[i + j] || ''), cw - 4) : []));
-      const altoTxt = Math.max(...textos.map((t) => t.length)) * 4;
-      const altoFila = Math.max(...dims.map((d) => d.h)) + 4 + (descripciones ? altoTxt + 3 : 0);
-      espacio(altoFila + 3);
-      par.forEach((f, j) => {
-        const x0 = M + j * (cw + gap);
-        if (colorMarco) { doc.setDrawColor(...colorMarco); doc.setLineWidth(0.8); doc.rect(x0, y, cw, altoFila); }
-        doc.addImage(f.data, 'JPEG', x0 + (cw - dims[j].w) / 2, y + 2, dims[j].w, dims[j].h);
-        if (descripciones) {
-          doc.setTextColor(34, 34, 34);
-          doc.text(textos[j], x0 + 2, y + Math.max(...dims.map((d) => d.h)) + 7);
-        }
-      });
-      y += altoFila + 4;
+  const anillo = (cx, cy, r, pct, rgb) => {
+    doc.setLineWidth(3.2); doc.setDrawColor(226, 232, 240); doc.circle(cx, cy, r, 'S');
+    doc.setDrawColor(...rgb);
+    const pasos = Math.round(72 * pct / 100);
+    for (let i = 0; i < pasos; i++) {
+      const a1 = -Math.PI / 2 + (i / 72) * 2 * Math.PI, a2 = -Math.PI / 2 + ((i + 1) / 72) * 2 * Math.PI;
+      doc.line(cx + r * Math.cos(a1), cy + r * Math.sin(a1), cx + r * Math.cos(a2), cy + r * Math.sin(a2));
     }
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(r * 1.3); doc.setTextColor(...NAVY);
+    doc.text(pct + '%', cx, cy + r * 0.22, { align: 'center' });
   };
+  const colorPct = (p) => (p >= 80 ? ESTADOS_5S.logrado.rgb : p >= 40 ? ESTADOS_5S.proceso.rgb : ESTADOS_5S.pendiente.rgb);
+  const inc = ambIncluidos();
+  const avs = inc.map((a) => avanceAmb(a.k) || 0);
+  const general = avs.length ? Math.round(avs.reduce((t, v) => t + v, 0) / avs.length) : 0;
+  const portadaFoto = (() => {
+    for (const a of inc) for (const sx of S_LISTA) { const v = s5()[a.k].s[sx.k]; if (v.despues[0]) return v.despues[0]; }
+    for (const a of inc) for (const sx of S_LISTA) { const v = s5()[a.k].s[sx.k]; if (v.antes[0]) return v.antes[0]; }
+    return null;
+  })();
 
-  // Portada / título
-  if (esNueva()) {
-    y = 95;
-    doc.setFont('helvetica', 'bold'); doc.setTextColor(0, 0, 0);
-    doc.setFontSize(26);
-    doc.splitTextToSize(limpiar(estado.obra).toUpperCase(), AN).forEach((l) => { doc.text(l, PW / 2, y, { align: 'center' }); y += 11; });
-    y += 4; doc.setFontSize(24); doc.text('IMPLEMENTACIÓN 5S', PW / 2, y, { align: 'center' }); y += 12;
-    doc.text('- ' + ambIncluidos().map((a) => a.n).join(' Y ') + ' -', PW / 2, y, { align: 'center' }); y += 8;
-    doc.setLineWidth(1); doc.setDrawColor(0, 0, 0); doc.line(M + 15, y, PW - M - 15, y); y += 8;
-    doc.setFontSize(11); doc.text('"Las 5S en acción, construyendo con precisión y protección"', PW / 2, y, { align: 'center' });
-    nuevaPag();
-  } else {
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(16); doc.setTextColor(...AZUL);
-    doc.text('INFORME MENSUAL 5S', PW / 2, y, { align: 'center' }); y += 7;
-    doc.setFontSize(11); doc.setFont('helvetica', 'normal');
-    doc.text(`Mantenimiento de la implementación${textoPeriodo() ? ' · ' + textoPeriodo() : ''}`, PW / 2, y, { align: 'center' }); y += 10;
+  // ---------- PORTADA ----------
+  doc.setFillColor(...NAVY); doc.rect(0, 0, PW, 128, 'F');
+  if (portadaFoto) {
+    const k = Math.max(PW / portadaFoto.w, 128 / portadaFoto.h);
+    doc.saveGraphicsState();
+    doc.rect(0, 0, PW, 128, null); doc.clip(); doc.discardPath();
+    doc.addImage(portadaFoto.data, 'JPEG', (PW - portadaFoto.w * k) / 2, (128 - portadaFoto.h * k) / 2, portadaFoto.w * k, portadaFoto.h * k);
+    doc.restoreGraphicsState();
+    doc.setFillColor(...NAVY); doc.rect(0, 128, PW, 30, 'F');
   }
-
-  ambIncluidos().forEach((a, ai) => {
-    const x = s5()[a.k];
-    if (ai > 0) nuevaPag();
-    banda(a.n);
-    if (esNueva()) {
-      parrafo(`En la obra ${estado.obra} se implementó el procedimiento de trabajo seguro de las 5S en ${a.sector}.`);
-      parrafo('El objetivo fue garantizar que las herramientas y materiales estén a mano de forma rápida y ordenada, facilitando el trabajo de todos los operarios, y asegurar que herramientas y equipos estén en buen estado para prolongar su vida útil y evitar incidentes.');
-      if (x.equipo) parrafo('Equipo: ' + x.equipo, 10.5, 'bold');
-      y += 2; parrafo('Metodología de implementación:', 11.5, 'bold', AZUL);
-      S_LISTA.forEach((sx) => {
-        const t = (x.textos[sx.k] || '').trim();
-        if (!t) return;
-        parrafo(sx.n + ':', 10.5, 'bold');
-        parrafo(t, 10.5, 'normal', null, 4);
-      });
-      if (x.antes.length || x.despues.length) {
-        nuevaPag();
-        parrafo('REGISTRO FOTOGRÁFICO ANTES Y DESPUÉS - ' + a.n, 12, 'bold', AZUL);
-        if (x.equipo) parrafo('EQUIPO: ' + x.equipo.toUpperCase(), 9.5, 'bold');
-        if (x.antes.length) {
-          espacio(10);
-          doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor(34, 34, 34);
-          doc.text('FOTO TOMADA EN LA FECHA: ' + (x.antesFecha || '-'), M, y);
-          doc.setTextColor(227, 6, 19); doc.text('ANTES', PW - M, y, { align: 'right' }); y += 4;
-          grilla(x.antes, [227, 6, 19]);
-        }
-        if (x.despues.length) {
-          espacio(10);
-          doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor(34, 34, 34);
-          doc.text('FOTO TOMADA EN LA FECHA: ' + (x.despuesFecha || '-'), M, y);
-          doc.setTextColor(0, 166, 81); doc.text('DESPUÉS', PW - M, y, { align: 'right' }); y += 4;
-          grilla(x.despues, [0, 166, 81]);
-        }
-      }
-      if (x.anexo.length) {
-        nuevaPag();
-        parrafo('ANEXO - ' + a.n, 12, 'bold', AZUL);
-        grilla(x.anexo, null);
-      }
-    } else {
-      grilla(x.mensual, [200, 208, 218], x.mensual.map((m) => m.desc));
-    }
+  // logo en tarjeta blanca
+  doc.setFillColor(255, 255, 255); doc.roundedRect(M, 12, 54, 18, 3, 3, 'F');
+  { const kk = Math.min(46 / LOGO_TOSUD.w, 12 / LOGO_TOSUD.h); doc.addImage(LOGO_TOSUD.data, 'PNG', M + 4, 15, LOGO_TOSUD.w * kk, LOGO_TOSUD.h * kk); }
+  // franja de colores 5S
+  S_LISTA.forEach((sx, i) => { doc.setFillColor(...sx.rgb); doc.rect(i * PW / 5, 158, PW / 5 + 0.5, 3, 'F'); });
+  doc.setFont('helvetica', 'bold'); doc.setTextColor(255, 255, 255);
+  doc.setFontSize(30); doc.text(titulo, M, 142);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(11); doc.text(limpiar(sub), M, 151);
+  y = 176;
+  doc.setTextColor(...NAVY); doc.setFont('helvetica', 'bold'); doc.setFontSize(20);
+  doc.splitTextToSize(limpiar(estado.obra), AN - 60).forEach((l) => { doc.text(l, M, y); y += 8; });
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(10.5); doc.setTextColor(...GRIS);
+  doc.text(`${limpiar(estado.empresa || 'TOSUD')} · ${limpiar(estado.fecha)}`, M, y + 1); y += 8;
+  anillo(PW - M - 24, 188, 18, general, colorPct(general));
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(...GRIS);
+  doc.text('Avance general', PW - M - 24, 213, { align: 'center' });
+  // tarjetas por sector
+  y = 222;
+  const cw = (AN - 6) / 2;
+  inc.forEach((a, i) => {
+    const x0 = M + i * (cw + 6), av = avanceAmb(a.k) || 0;
+    doc.setFillColor(...CLARO); doc.roundedRect(x0, y, cw, 48, 3, 3, 'F');
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.setTextColor(...NAVY);
+    doc.text(a.n, x0 + 5, y + 9);
+    doc.setTextColor(...colorPct(av)); doc.text(av + '%', x0 + cw - 5, y + 9, { align: 'right' });
+    S_LISTA.forEach((sx, j) => {
+      const v = s5()[a.k].s[sx.k], pct = v.estado ? ESTADOS_5S[v.estado].pct : 0;
+      const yy = y + 15 + j * 6.4;
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5); doc.setTextColor(...sx.rgb);
+      doc.text(sx.num, x0 + 5, yy + 2.6);
+      barra(x0 + 13, yy, cw - 40, 3.4, pct, sx.rgb);
+      doc.setFont('helvetica', 'normal'); doc.setTextColor(...GRIS);
+      doc.text(v.estado ? ESTADOS_5S[v.estado].n : '-', x0 + cw - 5, yy + 2.6, { align: 'right' });
+    });
   });
 
-  if (esNueva()) {
+  // ---------- UNA SECCIÓN POR SECTOR ----------
+  inc.forEach((a) => {
+    const x = s5()[a.k];
     nuevaPag();
-    parrafo('Beneficios de la implementación:', 12, 'bold', AZUL);
-    parrafo('Reducción de accidentes: al mantener el área de trabajo ordenada y limpia, se minimizan los riesgos de accidentes.');
-    parrafo('Ahorro de tiempo: los operarios pueden acceder a los materiales y herramientas de manera más eficiente, lo que aumenta la productividad.');
-    parrafo('Mejora en el ambiente de trabajo: un sector bien gestionado reduce el estrés y mejora la calidad del entorno laboral.');
-    parrafo('La implementación de las 5S no es solo responsabilidad del encargado del sector, sino de todos los trabajadores. Los invitamos a comprometerse con este proceso y participar activamente en la mejora continua de nuestro entorno de trabajo.');
-  }
+    doc.setFillColor(...NAVY); doc.roundedRect(M, y, AN, 16, 3, 3, 'F');
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.setTextColor(255, 255, 255);
+    doc.text(a.n, M + 6, y + 10.5);
+    const av = avanceAmb(a.k) || 0;
+    doc.setFontSize(11); doc.text(`Avance ${av}%`, PW - M - 6, y + 10.5, { align: 'right' });
+    y += 20;
+    if (x.equipo) { doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(...GRIS); doc.text('Equipo: ' + limpiar(x.equipo), M, y); y += 6; }
+    S_LISTA.forEach((sx) => {
+      const v = x.s[sx.k];
+      const est = v.estado ? ESTADOS_5S[v.estado] : null;
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5);
+      const frase = doc.splitTextToSize(limpiar(v.frase || ''), AN - 50);
+      const hayFotos = v.antes.length || v.despues.length;
+      const altoFotos = hayFotos ? 62 : 0;
+      const alto = 16 + frase.length * 4.3 + (hayFotos ? altoFotos + 4 : 0);
+      espacio(alto + 4);
+      doc.setFillColor(255, 255, 255); doc.setDrawColor(226, 232, 240); doc.setLineWidth(0.3);
+      doc.roundedRect(M, y, AN, alto, 3, 3, 'FD');
+      doc.setFillColor(...sx.rgb); doc.rect(M, y, 2.4, alto, 'F');
+      // insignia
+      doc.setFillColor(...sx.rgb); doc.roundedRect(M + 6, y + 4, 12, 8, 2, 2, 'F');
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(255, 255, 255);
+      doc.text(sx.num, M + 12, y + 9.4, { align: 'center' });
+      doc.setFontSize(12); doc.setTextColor(...NAVY); doc.text(sx.n, M + 22, y + 9.6);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(...GRIS);
+      doc.text(sx.es, M + 22 + doc.getTextWidth(sx.n) + 8, y + 9.6);
+      if (est) {
+        doc.setFillColor(...est.rgb); doc.roundedRect(PW - M - 34, y + 4, 30, 8, 4, 4, 'F');
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(255, 255, 255);
+        doc.text(est.n.toUpperCase(), PW - M - 19, y + 9.2, { align: 'center' });
+      }
+      let yy = y + 17;
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(40, 40, 40);
+      if (frase.length) { doc.text(frase, M + 6, yy); yy += frase.length * 4.3; }
+      if (hayFotos) {
+        yy += 2;
+        if (esNueva() && v.antes.length && v.despues.length) {
+          const w = (AN - 12 - 14) / 2;
+          doc.setFillColor(...CLARO); doc.roundedRect(M + 6, yy, w, altoFotos - 6, 2, 2, 'F'); doc.roundedRect(M + 6 + w + 14, yy, w, altoFotos - 6, 2, 2, 'F');
+          foto(v.antes[0], M + 7, yy + 1, w - 2, altoFotos - 8);
+          foto(v.despues[0], M + 6 + w + 15, yy + 1, w - 2, altoFotos - 8);
+          // etiquetas y flecha
+          doc.setFont('helvetica', 'bold'); doc.setFontSize(8);
+          doc.setFillColor(227, 6, 19); doc.roundedRect(M + 8, yy + 2, 17, 5, 2, 2, 'F'); doc.setTextColor(255, 255, 255); doc.text('ANTES', M + 16.5, yy + 5.6, { align: 'center' });
+          doc.setFillColor(0, 166, 81); doc.roundedRect(M + 6 + w + 16, yy + 2, 20, 5, 2, 2, 'F'); doc.text('DESPUÉS', M + 6 + w + 26, yy + 5.6, { align: 'center' });
+          const fx = M + 6 + w + 3, fy = yy + (altoFotos - 6) / 2;
+          doc.setFillColor(...sx.rgb); doc.triangle(fx + 8, fy, fx, fy - 4, fx, fy + 4, 'F');
+        } else {
+          const lista = [...v.despues, ...v.antes].slice(0, 3);
+          const w = (AN - 12 - (lista.length - 1) * 4) / lista.length;
+          lista.forEach((f, i) => {
+            doc.setFillColor(...CLARO); doc.roundedRect(M + 6 + i * (w + 4), yy, w, altoFotos - 6, 2, 2, 'F');
+            foto(f, M + 7 + i * (w + 4), yy + 1, w - 2, altoFotos - 8);
+          });
+        }
+      }
+      y += alto + 4;
+    });
+  });
 
-  // Encabezado y pie en todas las páginas (como el modelo de TOSUD)
+  // ---------- pie en todas las páginas (menos portada) ----------
   const n = doc.getNumberOfPages();
-  for (let p = 1; p <= n; p++) {
+  for (let p = 2; p <= n; p++) {
     doc.setPage(p);
-    const hY = 10, hH = 22, c1 = 52, c3 = 46, c2 = AN - c1 - c3;
-    doc.setDrawColor(0, 0, 0); doc.setLineWidth(0.3);
-    doc.rect(M, hY, c1, hH); doc.rect(M + c1, hY, c2, hH); doc.rect(M + c1 + c2, hY, c3, hH);
-    const k = Math.min((c1 - 6) / LOGO_TOSUD.w, (hH - 6) / LOGO_TOSUD.h);
-    doc.addImage(LOGO_TOSUD.data, 'PNG', M + 3, hY + (hH - LOGO_TOSUD.h * k) / 2, LOGO_TOSUD.w * k, LOGO_TOSUD.h * k);
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5); doc.setTextColor(26, 58, 140);
-    const tl = doc.splitTextToSize(titulo, c2 - 6);
-    tl.forEach((l, i) => doc.text(l, M + c1 + c2 / 2, hY + hH / 2 - (tl.length - 1) * 2.3 + i * 4.6 + 1.5, { align: 'center' }));
-    doc.setFontSize(8.5); doc.setTextColor(60, 80, 120);
-    const ol = doc.splitTextToSize('Obra: ' + limpiar(estado.obra), c3 - 4).slice(0, 2);
-    ol.forEach((l, i) => doc.text(l, M + c1 + c2 + 2, hY + 7 + i * 4));
-    doc.text('Fecha: ' + limpiar(estado.fecha), M + c1 + c2 + 2, hY + 7 + ol.length * 4);
-    // pie
-    doc.setDrawColor(68, 114, 196); doc.setLineWidth(1); doc.line(M, PH - 16, PW - M, PH - 16);
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(68, 114, 196);
-    doc.text(`Elaborado por: ${limpiar(estado.autor || '')}     Revisado por: ${limpiar(estado.revisado || '')}     Aprobado por:`, M, PH - 10);
-    doc.setFillColor(68, 114, 196); doc.rect(PW - M - 10, PH - 16, 10, 8, 'F');
-    doc.setTextColor(255, 255, 255); doc.setFontSize(10); doc.text(String(p), PW - M - 5, PH - 10.5, { align: 'center' });
+    const kk = Math.min(26 / LOGO_TOSUD.w, 7 / LOGO_TOSUD.h);
+    doc.addImage(LOGO_TOSUD.data, 'PNG', M, 8, LOGO_TOSUD.w * kk, LOGO_TOSUD.h * kk);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(...NAVY);
+    doc.text(`${titulo} · ${limpiar(estado.obra)}`, PW - M, 12, { align: 'right' });
+    S_LISTA.forEach((sx, i) => { doc.setFillColor(...sx.rgb); doc.rect(M + i * AN / 5, 17, AN / 5, 0.8, 'F'); });
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...GRIS);
+    doc.text(`Elaborado por: ${limpiar(estado.autor || '-')}   ·   Revisado por: ${limpiar(estado.revisado || '-')}   ·   Aprobado por: ____________`, M, PH - 9);
+    doc.text(`${p} / ${n}`, PW - M, PH - 9, { align: 'right' });
   }
   return doc;
 }
