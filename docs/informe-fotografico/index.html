@@ -116,6 +116,15 @@ header.top p{margin:6px 0 0;color:#b5d4f4;font-size:15px}
 .sChk{display:grid;gap:4px}
 .sChk label{display:grid;grid-template-columns:24px minmax(0,1fr);gap:8px;align-items:start;font-weight:400;font-size:14px;color:var(--ink);margin:0;padding:6px 4px;border-bottom:1px solid #eef2f6}
 .sChk input{width:20px;height:20px;margin-top:1px}
+.mCard{display:grid;grid-template-columns:110px minmax(0,1fr);gap:10px;border:1px solid var(--li);border-radius:12px;padding:10px;margin-top:10px;background:#fff}
+.mCard img{width:110px;height:110px;object-fit:cover;border-radius:8px}
+.mLbl{font-size:13px;font-weight:700;color:var(--az);margin-bottom:4px}
+.mS{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.mS button,.mO button{min-height:40px;padding:0 2px;font-size:13px;background:#f1f4f8;color:var(--ink);border:2px solid transparent}
+.mS button[aria-pressed=true]{background:var(--c);color:#fff}
+.mO{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0}
+.mO button[aria-pressed=true]{border-color:var(--c);background:#fff;box-shadow:inset 0 0 0 1px var(--c)}
+.mQuitar{background:#fde8e8;color:#b3261e;min-height:34px;font-size:13px;margin-top:6px}
 .estados{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}
 .estados button{background:#f1f4f8;color:var(--ink);border:2px solid transparent;font-size:13px;min-height:44px;padding:0 4px}
 .estados button[aria-pressed=true]{border-color:var(--c);background:#fff;box-shadow:inset 0 0 0 1px var(--c)}
@@ -828,11 +837,12 @@ const AMB5 = [
 const nuevoAmb = () => {
   const s = {};
   S_LISTA.forEach((x) => { s[x.k] = { hechos: [], frase: '', antes: [], despues: [] }; });
-  return { incluir: true, equipo: '', s };
+  return { incluir: true, equipo: '', s, mensual: [] };
 };
 function s5() {
   // formato nuevo; si había uno viejo guardado, se reemplaza
   if (!estado.s5 || !estado.s5.panol || !estado.s5.panol.s || !estado.s5.panol.s.seiri.hechos) estado.s5 = { panol: nuevoAmb(), obra: nuevoAmb() };
+  ['panol', 'obra'].forEach((a) => { if (!estado.s5[a].mensual) estado.s5[a].mensual = []; });
   return estado.s5;
 }
 const esNueva = () => estado.tipoInforme === 'nueva5s';
@@ -853,7 +863,40 @@ function miniaturas(amb, sk, lista) {
       <button type="button" class="btnSec" data-gal5="${amb}|${sk}|${lista}">Galería</button>
     </div>`;
 }
+function pintarMensual5S() {
+  const d = s5();
+  $('paso5s').innerHTML = AMB5.map((a) => {
+    const x = d[a.k];
+    const lista = x.mensual.map((m, i) => `
+      <div class="mCard">
+        <img src="${m.data}" alt="Foto ${i + 1}">
+        <div>
+          <div class="mLbl">¿A qué S corresponde?</div>
+          <div class="mS">${S_LISTA.map((sx) => `<button type="button" data-ms5="${a.k}|${i}|${sx.k}" aria-pressed="${m.s === sx.k}" style="--c:${sx.hex}">${sx.num}</button>`).join('')}</div>
+          <div class="mO">
+            <button type="button" data-mo5="${a.k}|${i}|1" aria-pressed="${m.ok === true}" style="--c:#00A854">✅ Bien</button>
+            <button type="button" data-mo5="${a.k}|${i}|0" aria-pressed="${m.ok === false}" style="--c:#F5A623">⚠️ A mejorar</button>
+          </div>
+          <textarea id="m5-${a.k}-${i}" data-md5="${a.k}|${i}" rows="2" placeholder="Una frase: qué se ve en la foto">${esc(m.desc || '')}</textarea>
+          <button type="button" class="btnIA" data-ia="m5-${a.k}-${i}">✨ Mejorar con IA</button><div class="sugIA hidden" id="sug-m5-${a.k}-${i}"></div>
+          <button type="button" class="mQuitar" data-mq5="${a.k}|${i}">Quitar foto</button>
+        </div>
+      </div>`).join('');
+    return `<section class="paso amb5s">
+      <h2>${a.n} <span class="avance">${x.mensual.length} foto(s)</span></h2>
+      <label class="incl"><input type="checkbox" data-inc5="${a.k}" ${x.incluir ? 'checked' : ''}> Incluir ${a.k === 'panol' ? 'el pañol' : 'la obra'} en este informe</label>
+      <div class="${x.incluir ? '' : 'hidden'}">
+        ${lista || '<p class="ayuda" style="margin-top:10px">Todavía no hay fotos.</p>'}
+        <div class="dosBtn" style="margin-top:10px">
+          <button type="button" class="btnAz" data-cam5="${a.k}|mensual">📷 Sacar foto</button>
+          <button type="button" class="btnSec" data-gal5="${a.k}|mensual">Galería</button>
+        </div>
+      </div>
+    </section>`;
+  }).join('');
+}
 function pintar5S() {
+  if (!esNueva()) { pintarMensual5S(); return; }
   const d = s5();
   $('paso5s').innerHTML = AMB5.map((a) => {
     const x = d[a.k];
@@ -891,6 +934,7 @@ $('paso5s').addEventListener('input', (e) => {
   const t = e.target;
   if (t.dataset.c5) { const [a, c] = t.dataset.c5.split('|'); s5()[a][c] = t.value; }
   if (t.dataset.f5) { const [a, k] = t.dataset.f5.split('|'); s5()[a].s[k].frase = t.value; }
+  if (t.dataset.md5) { const [a, i] = t.dataset.md5.split('|'); s5()[a].mensual[+i].desc = t.value; }
   guardar();
 });
 $('paso5s').addEventListener('change', (e) => {
@@ -915,6 +959,14 @@ $('paso5s').addEventListener('click', (e) => {
   if (cam) { destino5 = cam.dataset.cam5.split('|'); inCam5.click(); }
   if (gal) { destino5 = gal.dataset.gal5.split('|'); inGal5.click(); }
   if (q) { const [a, k, l, i] = q.dataset.q5.split('|'); s5()[a].s[k][l].splice(+i, 1); guardar(); pintar5S(); }
+  const ms = e.target.closest('[data-ms5]'), mo = e.target.closest('[data-mo5]'), mq = e.target.closest('[data-mq5]');
+  if (ms || mo || mq) {
+    if (ms) { const [a, i, k] = ms.dataset.ms5.split('|'); s5()[a].mensual[+i].s = k; }
+    if (mo) { const [a, i, v] = mo.dataset.mo5.split('|'); s5()[a].mensual[+i].ok = v === '1'; }
+    if (mq) { const [a, i] = mq.dataset.mq5.split('|'); s5()[a].mensual.splice(+i, 1); }
+    guardar();
+    const y0 = window.scrollY; pintar5S(); window.scrollTo(0, y0);
+  }
 });
 async function sumarFotos5(e) {
   const archivos = Array.from(e.target.files || []);
@@ -922,7 +974,11 @@ async function sumarFotos5(e) {
   if (!destino5) return;
   const [a, k, l] = destino5;
   for (const f of archivos) {
-    try { s5()[a].s[k][l].push(await achicarImagen(f, 1400, 'image/jpeg')); } catch (err) { /* foto ilegible */ }
+    try {
+      const img = await achicarImagen(f, 1400, 'image/jpeg');
+      if (k === 'mensual') s5()[a].mensual.push(Object.assign(img, { s: '', ok: null, desc: '' }));
+      else s5()[a].s[k][l].push(img);
+    } catch (err) { /* foto ilegible */ }
   }
   guardar();
   const y0 = window.scrollY; pintar5S(); window.scrollTo(0, y0);
@@ -934,6 +990,15 @@ function ambIncluidos() { return AMB5.filter((a) => s5()[a.k].incluir); }
 function validar5S() {
   const inc = ambIncluidos();
   if (!inc.length) return 'Incluí al menos el pañol o la obra.';
+  if (!esNueva()) {
+    for (const a of inc) {
+      const m = s5()[a.k].mensual;
+      if (!m.length) return `${a.n}: cargá al menos una foto (o destildá "Incluir").`;
+      const i = m.findIndex((f) => !f.s || f.ok === null || !(f.desc || '').trim());
+      if (i >= 0) return `${a.n}, foto ${i + 1}: elegí la S, marcá Bien o A mejorar y escribí la frase.`;
+    }
+    return '';
+  }
   for (const a of inc) {
     const x = s5()[a.k];
     const fotos = S_LISTA.reduce((t, sx) => t + x.s[sx.k].antes.length + x.s[sx.k].despues.length, 0);
@@ -946,6 +1011,14 @@ function validar5S() {
 // datos (sin fotos) que se envían a la base de datos
 function datos5S() {
   const out = [];
+  if (!esNueva()) {
+    ambIncluidos().forEach((a) => s5()[a.k].mensual.forEach((m) => {
+      const sx = S_LISTA.find((x) => x.k === m.s) || S_LISTA[0];
+      out.push({ texto: (m.desc || '').trim().slice(0, 1000), normativa: '5S - ' + a.nombre, categoria: `${sx.num} ${sx.n} - ${sx.es}`,
+        color: m.ok ? 'verde' : 'amarillo', comentario: m.ok ? 'Bien' : 'A mejorar', cantidadFotos: 1 });
+    }));
+    return out.slice(0, 300);
+  }
   ambIncluidos().forEach((a) => {
     const x = s5()[a.k];
     S_LISTA.forEach((sx) => {
@@ -986,11 +1059,104 @@ function recortarPortada(f) {
 }
 function fotoPortada5S() {
   const inc = ambIncluidos();
+  if (!esNueva()) { for (const a of inc) if (s5()[a.k].mensual[0]) return s5()[a.k].mensual[0]; return null; }
   for (const a of inc) for (const sx of S_LISTA) { const v = s5()[a.k].s[sx.k]; if (v.despues[0]) return v.despues[0]; }
   for (const a of inc) for (const sx of S_LISTA) { const v = s5()[a.k].s[sx.k]; if (v.antes[0]) return v.antes[0]; }
   return null;
 }
+function armarPdfMensual5S() {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  const PW = 210, PH = 297, M = 14, AN = PW - 2 * M, TOP = 24, BOT = PH - 18;
+  const NAVY = [16, 42, 70], GRIS = [110, 122, 138], CLARO = [240, 244, 248];
+  const OK = [0, 168, 84], MEJ = [245, 166, 35];
+  const inc = ambIncluidos();
+  let y = 0;
+  const fit = (f, w, h) => { const k = Math.min(w / f.w, h / f.h); return { w: f.w * k, h: f.h * k }; };
+  // encabezado de la primera página
+  doc.setFillColor(...NAVY); doc.rect(0, 0, PW, 46, 'F');
+  if (portadaRecortada) {
+    doc.addImage(portadaRecortada.data, 'JPEG', PW - 76, 0, 76, 46);
+    doc.setFillColor(...NAVY); doc.triangle(PW - 76, 0, PW - 60, 0, PW - 76, 46, 'F');
+  }
+  doc.setFillColor(255, 255, 255); doc.roundedRect(M, 8, 40, 13, 2, 2, 'F');
+  { const kk = Math.min(34 / LOGO_TOSUD.w, 9 / LOGO_TOSUD.h); doc.addImage(LOGO_TOSUD.data, 'PNG', M + 3, 10, LOGO_TOSUD.w * kk, LOGO_TOSUD.h * kk); }
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(20); doc.setTextColor(255, 255, 255);
+  doc.text('INFORME MENSUAL 5S', M, 32);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(10.5);
+  doc.text(limpiar(`${estado.obra} · ${textoPeriodo() || estado.fecha}`), M, 39);
+  S_LISTA.forEach((sx, i) => { doc.setFillColor(...sx.rgb); doc.rect(i * PW / 5, 46, PW / 5 + 0.5, 2, 'F'); });
+  y = 56;
+  // resumen de una línea por sector
+  inc.forEach((a) => {
+    const m = s5()[a.k].mensual, bien = m.filter((f) => f.ok).length, mej = m.length - bien;
+    doc.setFillColor(...CLARO); doc.roundedRect(M, y, AN, 11, 2, 2, 'F');
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5); doc.setTextColor(...NAVY); doc.text(a.n, M + 4, y + 7.2);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(...GRIS);
+    doc.text(`${m.length} foto(s)`, M + 30, y + 7.2);
+    doc.setFillColor(...OK); doc.roundedRect(PW - M - 66, y + 2.5, 30, 6, 3, 3, 'F');
+    doc.setFillColor(...MEJ); doc.roundedRect(PW - M - 33, y + 2.5, 30, 6, 3, 3, 'F');
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(255, 255, 255);
+    doc.text(`${bien} BIEN`, PW - M - 51, y + 6.6, { align: 'center' });
+    doc.text(`${mej} A MEJORAR`, PW - M - 18, y + 6.6, { align: 'center' });
+    y += 14;
+  });
+  y += 2;
+  // fotos de a dos, con su S, su estado y su frase
+  const nuevaPag = () => { doc.addPage(); y = TOP; };
+  inc.forEach((a) => {
+    const m = s5()[a.k].mensual;
+    if (y + 20 > BOT) nuevaPag();
+    doc.setFillColor(...NAVY); doc.roundedRect(M, y, AN, 10, 2, 2, 'F');
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.setTextColor(255, 255, 255); doc.text(a.n, M + 4, y + 6.8);
+    y += 14;
+    const gap = 6, cw = (AN - gap) / 2, ih = 62;
+    for (let i = 0; i < m.length; i += 2) {
+      const par = m.slice(i, i + 2);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(9.3);
+      const textos = par.map((f) => doc.splitTextToSize(limpiar(f.desc || ''), cw - 6));
+      const alto = ih + 14 + Math.max(...textos.map((t) => t.length)) * 4.2 + 3;
+      if (y + alto > BOT) nuevaPag();
+      par.forEach((f, j) => {
+        const x0 = M + j * (cw + gap);
+        const sx = S_LISTA.find((x) => x.k === f.s) || S_LISTA[0];
+        doc.setFillColor(255, 255, 255); doc.setDrawColor(226, 232, 240); doc.setLineWidth(0.3); doc.roundedRect(x0, y, cw, alto, 3, 3, 'FD');
+        doc.setFillColor(...CLARO); doc.roundedRect(x0 + 2, y + 2, cw - 4, ih, 2, 2, 'F');
+        const d = fit(f, cw - 6, ih - 2);
+        doc.addImage(f.data, 'JPEG', x0 + (cw - d.w) / 2, y + 3 + (ih - 2 - d.h) / 2, d.w, d.h);
+        // S y estado
+        const yy = y + ih + 5;
+        doc.setFillColor(...sx.rgb); doc.roundedRect(x0 + 3, yy, 11, 6, 2, 2, 'F');
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(255, 255, 255); doc.text(sx.num, x0 + 8.5, yy + 4.2, { align: 'center' });
+        doc.setTextColor(...NAVY); doc.setFontSize(9.5); doc.text(`${sx.n} · ${sx.es}`, x0 + 16, yy + 4.3);
+        doc.setFillColor(...(f.ok ? OK : MEJ)); doc.roundedRect(x0 + cw - 27, yy, 24, 6, 3, 3, 'F');
+        doc.setTextColor(255, 255, 255); doc.setFontSize(7.5); doc.text(f.ok ? 'BIEN' : 'A MEJORAR', x0 + cw - 15, yy + 4.2, { align: 'center' });
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(9.3); doc.setTextColor(40, 40, 40);
+        doc.text(textos[j], x0 + 3, yy + 11);
+      });
+      y += alto + 5;
+    }
+    y += 4;
+  });
+  // pie
+  const n = doc.getNumberOfPages();
+  for (let p = 1; p <= n; p++) {
+    doc.setPage(p);
+    if (p > 1) {
+      const kk = Math.min(26 / LOGO_TOSUD.w, 7 / LOGO_TOSUD.h);
+      doc.addImage(LOGO_TOSUD.data, 'PNG', M, 8, LOGO_TOSUD.w * kk, LOGO_TOSUD.h * kk);
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(...NAVY);
+      doc.text(`INFORME MENSUAL 5S · ${limpiar(estado.obra)}`, PW - M, 12, { align: 'right' });
+      S_LISTA.forEach((sx, i) => { doc.setFillColor(...sx.rgb); doc.rect(M + i * AN / 5, 17, AN / 5, 0.8, 'F'); });
+    }
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...GRIS);
+    doc.text(`Elaborado por: ${limpiar(estado.autor || '-')}   ·   Revisado por: ${limpiar(estado.revisado || '-')}   ·   Aprobado por: ____________`, M, PH - 9);
+    doc.text(`${p} / ${n}`, PW - M, PH - 9, { align: 'right' });
+  }
+  return doc;
+}
 function armarPdf5S() {
+  if (!esNueva()) return armarPdfMensual5S();
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   const PW = 210, PH = 297, M = 14, AN = PW - 2 * M, TOP = 24, BOT = PH - 18;
