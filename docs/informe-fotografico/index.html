@@ -1055,6 +1055,35 @@ function fotoPortada5S() {
   for (const a of inc) for (const sx of S_LISTA) { const v = s5()[a.k].s[sx.k]; if (v.antes[0]) return v.antes[0]; }
   return null;
 }
+function portadaEstandar5S(doc, l1, l2) {
+  const PW = 210, M = 14, NAVY = [16, 42, 70];
+  doc.setFillColor(...NAVY); doc.rect(0, 0, PW, 158, 'F');
+  // anillos decorativos de fondo
+  doc.setDrawColor(36, 66, 98); doc.setLineWidth(0.6);
+  [70, 54, 38].forEach((r) => doc.circle(PW - 10, 20, r, 'S'));
+  // logo en tarjeta blanca
+  doc.setFillColor(255, 255, 255); doc.roundedRect(M, 12, 54, 18, 3, 3, 'F');
+  { const kk = Math.min(46 / LOGO_TOSUD.w, 12 / LOGO_TOSUD.h); doc.addImage(LOGO_TOSUD.data, 'PNG', M + 4, 15, LOGO_TOSUD.w * kk, LOGO_TOSUD.h * kk); }
+  // las 5 S en círculos
+  const cy0 = [72, 64, 60, 64, 72];
+  S_LISTA.forEach((sx, i) => {
+    const cx = 33 + i * 36, cy = cy0[i];
+    doc.setFillColor(...sx.rgb); doc.circle(cx, cy, 15, 'F');
+    doc.setDrawColor(255, 255, 255); doc.setLineWidth(1.2); doc.circle(cx, cy, 15, 'S');
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(18); doc.setTextColor(255, 255, 255);
+    doc.text(sx.num, cx, cy + 2.5, { align: 'center' });
+    doc.setFontSize(10); doc.text(sx.n, cx, cy + 22, { align: 'center' });
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(190, 205, 222);
+    doc.text(sx.es, cx, cy + 26.5, { align: 'center' });
+  });
+  // título
+  doc.setFont('helvetica', 'bold'); doc.setTextColor(255, 255, 255);
+  doc.setFontSize(20); doc.text(l1, M, 128);
+  doc.setFontSize(32); doc.text(l2, M, 142);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(10.5); doc.setTextColor(190, 205, 222);
+  doc.text(S_LISTA.map((sx) => sx.es).join(' · '), M, 150);
+  S_LISTA.forEach((sx, i) => { doc.setFillColor(...sx.rgb); doc.rect(i * PW / 5, 158, PW / 5 + 0.5, 3, 'F'); });
+}
 function armarPdfMensual5S() {
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
@@ -1064,21 +1093,20 @@ function armarPdfMensual5S() {
   const inc = ambIncluidos();
   let y = 0;
   const fit = (f, w, h) => { const k = Math.min(w / f.w, h / f.h); return { w: f.w * k, h: f.h * k }; };
-  // encabezado de la primera página
-  doc.setFillColor(...NAVY); doc.rect(0, 0, PW, 46, 'F');
-  if (portadaRecortada) {
-    doc.addImage(portadaRecortada.data, 'JPEG', PW - 76, 0, 76, 46);
-    doc.setFillColor(...NAVY); doc.triangle(PW - 76, 0, PW - 60, 0, PW - 76, 46, 'F');
-  }
-  doc.setFillColor(255, 255, 255); doc.roundedRect(M, 8, 40, 13, 2, 2, 'F');
-  { const kk = Math.min(34 / LOGO_TOSUD.w, 9 / LOGO_TOSUD.h); doc.addImage(LOGO_TOSUD.data, 'PNG', M + 3, 10, LOGO_TOSUD.w * kk, LOGO_TOSUD.h * kk); }
-  doc.setFont('helvetica', 'bold'); doc.setFontSize(20); doc.setTextColor(255, 255, 255);
-  doc.text('INFORME MENSUAL 5S', M, 30);
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(10.5);
-  doc.text(doc.splitTextToSize(limpiar(`${estado.obra} · ${textoPeriodo() || estado.fecha}`), 112)[0], M, 36.5);
-  if (estado.autor) { doc.setFontSize(9.5); doc.text(doc.splitTextToSize(limpiar('Elaborado por: ' + estado.autor), 112)[0], M, 42); }
-  S_LISTA.forEach((sx, i) => { doc.setFillColor(...sx.rgb); doc.rect(i * PW / 5, 46, PW / 5 + 0.5, 2, 'F'); });
-  y = 56;
+  portadaEstandar5S(doc, 'INFORME MENSUAL', 'METODOLOGÍA 5S');
+  y = 175;
+  doc.setTextColor(...NAVY); doc.setFont('helvetica', 'bold'); doc.setFontSize(20);
+  doc.splitTextToSize(limpiar(estado.obra), AN).slice(0, 2).forEach((l) => { doc.text(l, M, y); y += 8; });
+  const dato = (et, val) => {
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(...GRIS); doc.text(et, M, y);
+    doc.setFont('helvetica', 'normal'); doc.setTextColor(...NAVY); doc.text(limpiar(val || '-'), M + 30, y); y += 6;
+  };
+  y += 1;
+  dato('Período:', textoPeriodo() || estado.fecha);
+  dato('Fecha:', estado.fecha);
+  dato('Elaborado por:', estado.autor);
+  dato('Empresa:', estado.empresa);
+  y += 6;
   // resumen de una línea por sector
   inc.forEach((a) => {
     const m = s5()[a.k].mensual, bien = m.filter((f) => f.ok).length, mej = m.length - bien;
@@ -1093,12 +1121,12 @@ function armarPdfMensual5S() {
     doc.text(`${mej} A MEJORAR`, PW - M - 18, y + 6.6, { align: 'center' });
     y += 14;
   });
-  y += 2;
-  // fotos de a dos, con su S, su estado y su frase
+  // fotos de a dos, con su S, su estado y su frase (desde la página 2)
   const nuevaPag = () => { doc.addPage(); y = TOP; };
+  nuevaPag();
   inc.forEach((a) => {
     const m = s5()[a.k].mensual;
-    if (y + 20 > BOT) nuevaPag();
+    if (y + 14 + 95 > BOT) nuevaPag(); // el título baja junto con su primera fila de fotos
     doc.setFillColor(...NAVY); doc.roundedRect(M, y, AN, 10, 2, 2, 'F');
     doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.setTextColor(255, 255, 255); doc.text(a.n, M + 4, y + 6.8);
     y += 14;
@@ -1179,33 +1207,7 @@ function armarPdf5S() {
   const avs = inc.map((a) => avanceAmb(a.k) || 0);
   const general = avs.length ? Math.round(avs.reduce((t, v) => t + v, 0) / avs.length) : 0;
 
-  // ---------- PORTADA (siempre la misma) ----------
-  doc.setFillColor(...NAVY); doc.rect(0, 0, PW, 158, 'F');
-  // anillos decorativos de fondo
-  doc.setDrawColor(36, 66, 98); doc.setLineWidth(0.6);
-  [70, 54, 38].forEach((r) => doc.circle(PW - 10, 20, r, 'S'));
-  // logo en tarjeta blanca
-  doc.setFillColor(255, 255, 255); doc.roundedRect(M, 12, 54, 18, 3, 3, 'F');
-  { const kk = Math.min(46 / LOGO_TOSUD.w, 12 / LOGO_TOSUD.h); doc.addImage(LOGO_TOSUD.data, 'PNG', M + 4, 15, LOGO_TOSUD.w * kk, LOGO_TOSUD.h * kk); }
-  // las 5 S en círculos
-  const cy0 = [72, 64, 60, 64, 72];
-  S_LISTA.forEach((sx, i) => {
-    const cx = 33 + i * 36, cy = cy0[i];
-    doc.setFillColor(...sx.rgb); doc.circle(cx, cy, 15, 'F');
-    doc.setDrawColor(255, 255, 255); doc.setLineWidth(1.2); doc.circle(cx, cy, 15, 'S');
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(18); doc.setTextColor(255, 255, 255);
-    doc.text(sx.num, cx, cy + 2.5, { align: 'center' });
-    doc.setFontSize(10); doc.text(sx.n, cx, cy + 22, { align: 'center' });
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(190, 205, 222);
-    doc.text(sx.es, cx, cy + 26.5, { align: 'center' });
-  });
-  // título
-  doc.setFont('helvetica', 'bold'); doc.setTextColor(255, 255, 255);
-  doc.setFontSize(20); doc.text('IMPLEMENTACIÓN DE', M, 128);
-  doc.setFontSize(32); doc.text('METODOLOGÍA 5S', M, 142);
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(10.5); doc.setTextColor(190, 205, 222);
-  doc.text(S_LISTA.map((sx) => sx.es).join(' · '), M, 150);
-  S_LISTA.forEach((sx, i) => { doc.setFillColor(...sx.rgb); doc.rect(i * PW / 5, 158, PW / 5 + 0.5, 3, 'F'); });
+  portadaEstandar5S(doc, 'IMPLEMENTACIÓN DE', 'METODOLOGÍA 5S');
   // datos
   y = 175;
   doc.setTextColor(...NAVY); doc.setFont('helvetica', 'bold'); doc.setFontSize(20);
@@ -1403,7 +1405,6 @@ $('btnPdf').addEventListener('click', () => {
   $('estado').textContent = 'Generando PDF…';
   setTimeout(async () => {
     try {
-      if (estado.tipoInforme === 'mant5s') portadaRecortada = await recortarPortada(fotoPortada5S());
       const doc = es5S() ? armarPdf5S() : armarPdf();
       const nombre = nombreArchivo();
       doc.save(nombre);
