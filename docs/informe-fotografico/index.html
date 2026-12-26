@@ -1121,43 +1121,42 @@ function armarPdfMensual5S() {
     doc.text(`${mej} A MEJORAR`, PW - M - 18, y + 6.6, { align: 'center' });
     y += 14;
   });
-  // fotos de a dos, con su S, su estado y su frase (desde la página 2)
-  const nuevaPag = () => { doc.addPage(); y = TOP; };
+  // fotos seguidas de a dos (sin cortar por sector), cada una con su etiqueta de sector
+  const nuevaPag = () => { doc.addPage(); y = TOP + 2; };
   nuevaPag();
-  inc.forEach((a) => {
-    const m = s5()[a.k].mensual;
-    if (y + 14 + 95 > BOT) nuevaPag(); // el título baja junto con su primera fila de fotos
-    doc.setFillColor(...NAVY); doc.roundedRect(M, y, AN, 10, 2, 2, 'F');
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.setTextColor(255, 255, 255); doc.text(a.n, M + 4, y + 6.8);
-    y += 14;
-    const gap = 6, cw = (AN - gap) / 2, ih = 62;
-    for (let i = 0; i < m.length; i += 2) {
-      const par = m.slice(i, i + 2);
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(9.3);
-      const textos = par.map((f) => doc.splitTextToSize(limpiar(f.desc || ''), cw - 6));
-      const alto = ih + 14 + Math.max(...textos.map((t) => t.length)) * 4.2 + 3;
-      if (y + alto > BOT) nuevaPag();
-      par.forEach((f, j) => {
-        const x0 = M + j * (cw + gap);
-        const sx = S_LISTA.find((x) => x.k === f.s) || S_LISTA[0];
-        doc.setFillColor(255, 255, 255); doc.setDrawColor(226, 232, 240); doc.setLineWidth(0.3); doc.roundedRect(x0, y, cw, alto, 3, 3, 'FD');
-        doc.setFillColor(...CLARO); doc.roundedRect(x0 + 2, y + 2, cw - 4, ih, 2, 2, 'F');
-        const d = fit(f, cw - 6, ih - 2);
-        doc.addImage(f.data, 'JPEG', x0 + (cw - d.w) / 2, y + 3 + (ih - 2 - d.h) / 2, d.w, d.h);
-        // S y estado
-        const yy = y + ih + 5;
-        doc.setFillColor(...sx.rgb); doc.roundedRect(x0 + 3, yy, 11, 6, 2, 2, 'F');
-        doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(255, 255, 255); doc.text(sx.num, x0 + 8.5, yy + 4.2, { align: 'center' });
-        doc.setTextColor(...NAVY); doc.setFontSize(9.5); doc.text(`${sx.n} · ${sx.es}`, x0 + 16, yy + 4.3);
-        doc.setFillColor(...(f.ok ? OK : MEJ)); doc.roundedRect(x0 + cw - 27, yy, 24, 6, 3, 3, 'F');
-        doc.setTextColor(255, 255, 255); doc.setFontSize(7.5); doc.text(f.ok ? 'BIEN' : 'A MEJORAR', x0 + cw - 15, yy + 4.2, { align: 'center' });
-        doc.setFont('helvetica', 'normal'); doc.setFontSize(9.3); doc.setTextColor(40, 40, 40);
-        doc.text(textos[j], x0 + 3, yy + 11);
-      });
-      y += alto + 5;
-    }
-    y += 4;
-  });
+  const todas = [];
+  inc.forEach((a) => s5()[a.k].mensual.forEach((f) => todas.push({ f, sector: a.n })));
+  const gap = 6, cw = (AN - gap) / 2, ih = 54;
+  for (let i = 0; i < todas.length; i += 2) {
+    const par = todas.slice(i, i + 2);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9.3);
+    const textos = par.map((t) => doc.splitTextToSize(limpiar(t.f.desc || ''), cw - 6));
+    const alto = ih + 14 + Math.max(...textos.map((t) => t.length)) * 4.2 + 3;
+    if (y + alto > BOT) nuevaPag();
+    par.forEach(({ f, sector }, j) => {
+      const x0 = M + j * (cw + gap);
+      const sx = S_LISTA.find((x) => x.k === f.s) || S_LISTA[0];
+      doc.setFillColor(255, 255, 255); doc.setDrawColor(226, 232, 240); doc.setLineWidth(0.3); doc.roundedRect(x0, y, cw, alto, 3, 3, 'FD');
+      doc.setFillColor(...CLARO); doc.roundedRect(x0 + 2, y + 2, cw - 4, ih, 2, 2, 'F');
+      const d = fit(f, cw - 6, ih - 2);
+      doc.addImage(f.data, 'JPEG', x0 + (cw - d.w) / 2, y + 3 + (ih - 2 - d.h) / 2, d.w, d.h);
+      // etiqueta de sector
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5);
+      const tw = doc.getTextWidth(sector) + 6;
+      doc.setFillColor(...NAVY); doc.roundedRect(x0 + 4, y + 4, tw, 5.5, 2, 2, 'F');
+      doc.setTextColor(255, 255, 255); doc.text(sector, x0 + 4 + tw / 2, y + 7.7, { align: 'center' });
+      // S y estado
+      const yy = y + ih + 5;
+      doc.setFillColor(...sx.rgb); doc.roundedRect(x0 + 3, yy, 11, 6, 2, 2, 'F');
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(255, 255, 255); doc.text(sx.num, x0 + 8.5, yy + 4.2, { align: 'center' });
+      doc.setTextColor(...NAVY); doc.setFontSize(9.5); doc.text(`${sx.n} · ${sx.es}`, x0 + 16, yy + 4.3);
+      doc.setFillColor(...(f.ok ? OK : MEJ)); doc.roundedRect(x0 + cw - 27, yy, 24, 6, 3, 3, 'F');
+      doc.setTextColor(255, 255, 255); doc.setFontSize(7.5); doc.text(f.ok ? 'BIEN' : 'A MEJORAR', x0 + cw - 15, yy + 4.2, { align: 'center' });
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(9.3); doc.setTextColor(40, 40, 40);
+      doc.text(textos[j], x0 + 3, yy + 11);
+    });
+    y += alto + 5;
+  }
   // pie
   const n = doc.getNumberOfPages();
   for (let p = 1; p <= n; p++) {
