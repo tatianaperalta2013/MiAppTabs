@@ -130,6 +130,12 @@ header.top p{margin:6px 0 0;color:#b5d4f4;font-size:15px}
 .fotos button{position:absolute;top:4px;right:4px;min-height:32px;width:32px;padding:0;border-radius:50%;background:#000a;color:#fff}
 .dosBtn{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:8px}
 .link{background:none;color:var(--az);text-decoration:underline;min-height:40px;padding:0;font-weight:600}
+.btnIA{background:#f1ecff;color:#4b2a9b;min-height:40px;font-size:14px;margin-top:8px;padding:0 14px}
+.btnIA:disabled{opacity:.6}
+.sugIA{background:#f7f4ff;border:1px solid #d9ccff;border-radius:10px;padding:10px 12px;margin-top:8px;font-size:15px}
+.sugIA p{margin:0 0 8px}
+.sugIA small{display:block;color:var(--mu);font-size:12px;margin-bottom:6px}
+.sugIA .dosBtn button{min-height:40px;font-size:14px}
 .error{color:#b3261e;font-size:14px;min-height:1.4em;margin:10px 0 0}
 </style>
 
@@ -152,10 +158,14 @@ header.top p{margin:6px 0 0;color:#b5d4f4;font-size:15px}
       <div id="zonaManual" class="hidden">
         <label for="manual">Observación</label>
         <textarea id="manual" rows="3" placeholder="Describí lo observado"></textarea>
+        <button type="button" class="btnIA" data-ia="manual">✨ Mejorar redacción con IA</button>
+        <div class="sugIA hidden" id="sug-manual"></div>
         <button type="button" class="link" id="btnVolverLista">Buscar en la lista</button>
       </div>
       <label for="comentario">Comentario (opcional)</label>
       <textarea id="comentario" rows="2" placeholder="Detalle, ubicación, acción sugerida…"></textarea>
+      <button type="button" class="btnIA" data-ia="comentario">✨ Mejorar redacción con IA</button>
+      <div class="sugIA hidden" id="sug-comentario"></div>
     </section>
 
     <section class="paso">
@@ -361,6 +371,7 @@ function abrirModal(id) {
   $('manual').value = form.manual;
   $('comentario').value = form.comentario;
   $('errorModal').textContent = '';
+  ['manual', 'comentario'].forEach((c) => $('sug-' + c).classList.add('hidden'));
   pintarModal();
   $('modal').classList.remove('hidden');
   $('modal').scrollTop = 0;
@@ -446,6 +457,70 @@ $('btnGuardar').addEventListener('click', () => {
     estado.hallazgos.push(Object.assign({ id: String(Date.now()) }, datos));
   }
   pintarLista(); guardar(); cerrarModal();
+});
+
+// ---------- Mejorar redacción con IA (Gemini, a través de Firebase) ----------
+const FIREBASE_CONFIG = { apiKey: "AIzaSyDfd9J7-R5pC6kUF3R_5249pAqsZfR0dOY", authDomain: "audithys.firebaseapp.com", projectId: "audithys", appId: "1:535909090064:web:a62119d87ef1bca4405b95" };
+const INSTRUCCION_IA = 'Sos un Licenciado en Higiene y Seguridad en el Trabajo de Argentina. ' +
+  'Te paso un texto que escribió alguien en una recorrida de obra para un informe fotográfico de HyS. ' +
+  'Corregí ortografía, acentos y gramática, y reescribilo en lenguaje técnico, claro y breve, en español de Argentina, con tono impersonal (por ejemplo "Se observa..."), ' +
+  'como observación de un informe de Higiene y Seguridad. Mantené exactamente el mismo sentido y los mismos datos: ' +
+  'no inventes lugares, cantidades, normas ni medidas que no estén en el texto. Si el texto ya está bien, devolvelo casi igual. ' +
+  'Respondé solo con el texto final, sin comillas, sin títulos y sin explicaciones.';
+let modeloIA = null;
+async function obtenerModeloIA() {
+  if (modeloIA) return modeloIA;
+  const { initializeApp } = await import('https://www.gstatic.com/firebasejs/12.14.0/firebase-app.js');
+  const { getAI, getGenerativeModel, GoogleAIBackend } = await import('https://www.gstatic.com/firebasejs/12.14.0/firebase-ai.js');
+  const app = initializeApp(FIREBASE_CONFIG, 'informe-web');
+  const ai = getAI(app, { backend: new GoogleAIBackend() });
+  modeloIA = getGenerativeModel(ai, { model: 'gemini-2.5-flash', systemInstruction: INSTRUCCION_IA });
+  return modeloIA;
+}
+async function mejorarTexto(texto) {
+  const modelo = await obtenerModeloIA();
+  const r = await modelo.generateContent(texto);
+  return r.response.text().trim().replace(/^["“”']+|["“”']+$/g, '');
+}
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-ia]');
+  if (!b) return;
+  const campo = b.dataset.ia;
+  const caja = $('sug-' + campo);
+  const texto = $(campo).value.trim();
+  if (texto.length < 4) {
+    caja.innerHTML = '<p>Escribí primero el texto y después tocá el botón.</p>';
+    caja.classList.remove('hidden');
+    return;
+  }
+  b.disabled = true;
+  b.textContent = 'Mejorando…';
+  try {
+    const nuevo = await mejorarTexto(texto);
+    if (!nuevo) throw new Error('vacío');
+    caja.innerHTML = `<small>Sugerencia de la IA (revisala antes de usarla):</small><p></p>
+      <div class="dosBtn"><button type="button" class="btnAz" data-usar="${campo}">Usar este texto</button>
+      <button type="button" class="btnSec" data-dejar="${campo}">Dejar el mío</button></div>`;
+    caja.querySelector('p').textContent = nuevo;
+    caja.dataset.texto = nuevo;
+  } catch (err) {
+    console.log('IA:', err);
+    caja.innerHTML = '<p>No se pudo mejorar el texto en este momento. Podés seguir con el tuyo.</p>';
+  }
+  caja.classList.remove('hidden');
+  b.disabled = false;
+  b.textContent = '✨ Mejorar redacción con IA';
+});
+document.addEventListener('click', (e) => {
+  const u = e.target.closest('[data-usar]');
+  const d = e.target.closest('[data-dejar]');
+  if (u) {
+    const campo = u.dataset.usar;
+    $(campo).value = $('sug-' + campo).dataset.texto || $(campo).value;
+    $(campo).dispatchEvent(new Event('input'));
+    $('sug-' + campo).classList.add('hidden');
+  }
+  if (d) $('sug-' + d.dataset.dejar).classList.add('hidden');
 });
 
 // ---------- PDF (mismo formato que la app) ----------
