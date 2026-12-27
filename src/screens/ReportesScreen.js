@@ -24,7 +24,6 @@ const TIPOS = {
   hys351: { label: '🏭 HyS 351/79', corto: '351/79', color: '#1ABC9C' },
   '5s': { label: '🧹 5S', corto: '5S', color: '#F4A836' },
   fotografico: { label: '📷 Fotográfico', corto: 'Foto', color: '#9B59B6' },
-  web: { label: '🌐 Informes web', corto: 'Web', color: '#2E86AB' },
 };
 
 const COLORES_HALLAZGO = {
@@ -141,32 +140,7 @@ export default function ReportesScreen() {
       const snap = await getDocs(collection(db, 'auditorias'));
       const lista = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 
-      // Informes fotográficos hechos desde la página web (sin usuario)
-      try {
-        const snapWeb = await getDocs(collection(db, 'informesWeb'));
-        snapWeb.docs.forEach((d) => {
-          const w = d.data();
-          lista.push({
-            id: 'web_' + d.id,
-            tipo: 'web',
-            estado: 'completa',
-            obra: w.obra,
-            obraNormalizada: w.obraNormalizada,
-            fecha: w.fecha,
-            hallazgos: Array.isArray(w.hallazgos) ? w.hallazgos : [],
-            cantidadHallazgos: w.cantidadHallazgos || 0,
-            autorWeb: nombrePropio(w.autor) || 'Sin nombre',
-            empresa: (w.empresa || '').trim() || 'Sin empresa',
-            informeId: w.informeId,
-            tipoInforme: w.tipoInforme || 'sin_tipo',
-            periodoWeb: w.periodo || '',
-            creadoEn: w.creadoEn,
-            actualizadoEn: w.creadoEn,
-          });
-        });
-      } catch (errWeb) {
-        console.log('No se pudieron leer los informes web:', errWeb);
-      }
+      // Los informes de la página web tienen su propia pantalla (ReportesWebScreen)
       setTodas(lista);
 
       const uids = [...new Set(lista.map((a) => a.userId).filter(Boolean))];

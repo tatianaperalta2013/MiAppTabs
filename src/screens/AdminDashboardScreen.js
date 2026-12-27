@@ -163,6 +163,9 @@ export default function AdminDashboardScreen({ navigation }) {
       <TouchableOpacity style={styles.btnReportes} onPress={() => navigation.navigate('Reportes')}>
         <Text style={styles.btnReportesTxt}>📊 Ver reportes y dashboard</Text>
       </TouchableOpacity>
+      <TouchableOpacity style={[styles.btnReportes, { backgroundColor: '#2E86AB', marginTop: 10 }]} onPress={() => navigation.navigate('ReportesWeb')}>
+        <Text style={[styles.btnReportesTxt, { color: '#fff' }]}>🌐 Informes web (los chicos)</Text>
+      </TouchableOpacity>
 
       <Text style={styles.filtroTitulo}>Tipo</Text>
       <View style={styles.filtrosRow}>

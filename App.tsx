@@ -17,6 +17,7 @@ import InformeFotograficoScreen from './src/screens/InformeFotograficoScreen';
 import PerfilScreen from './src/screens/PerfilScreen';
 import CompletarPerfilScreen from './src/screens/CompletarPerfilScreen';
 import ReportesScreen from './src/screens/ReportesScreen';
+import ReportesWebScreen from './src/screens/ReportesWebScreen';
 
 export type RootStackParamList = {
   Login: undefined;
@@ -31,6 +32,7 @@ export type RootStackParamList = {
   Perfil: undefined;
   CompletarPerfil: undefined;
   Reportes: undefined;
+  ReportesWeb: undefined;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -76,6 +78,7 @@ export default function App() {
           <Stack.Screen name="Perfil" component={PerfilScreen} options={{ title: 'Mi Perfil' }} />
           <Stack.Screen name="CompletarPerfil" component={CompletarPerfilScreen} options={{ headerShown: false }} />
           <Stack.Screen name="Reportes" component={ReportesScreen} options={{ title: 'Reportes' }} />
+          <Stack.Screen name="ReportesWeb" component={ReportesWebScreen} options={{ title: 'Informes web' }} />
         </Stack.Navigator>
       </NavigationContainer>
     </VisitaProvider>
