@@ -58,13 +58,14 @@ header.top p{margin:6px 0 0;color:#b5d4f4;font-size:15px}
     <div class="tipoInf" id="tipoInf">
       <button type="button" data-tipo="quincenal" aria-pressed="false">Informe quincenal</button>
       <button type="button" data-tipo="mensual" aria-pressed="false">Reporte mensual</button>
+      <button type="button" data-tipo="sub" aria-pressed="false">Informe para subcontratista</button>
       <button type="button" data-tipo="nueva5s" aria-pressed="false">5S · Nueva implementación</button>
       <button type="button" data-tipo="mant5s" aria-pressed="false">5S · Mantenimiento (informe mensual)</button>
       <button type="button" data-tipo="maq" aria-pressed="false">🔧 Máquinas y herramientas</button>
     </div>
     <p class="ayuda" id="periodoTxt" style="margin-top:6px"></p>
     <div id="box5s" class="hidden"></div>
-    <label for="empresa">Empresa *</label>
+    <label for="empresa" id="lblEmpresa">Empresa</label>
     <input id="empresa" placeholder="Ej: Constructora del Sur">
     <label for="obra">Obra / establecimiento (dirección) *</label>
     <input id="obra" placeholder="Ej: Av. San Martín 1234">
@@ -133,7 +134,8 @@ header.top p{margin:6px 0 0;color:#b5d4f4;font-size:15px}
 #pasoMaq input{width:100%}
 .maqCard{border:1px solid var(--li);border-radius:12px;padding:12px;margin-top:12px;background:#fff}
 .maqCab{display:flex;justify-content:space-between;align-items:center;font-size:16px;color:var(--az)}
-.maqCab .mQuitar{margin:0;width:auto;padding:0 12px}
+.maqCab input.fija{background:#eef2f6;color:#1a3a5c;font-weight:700;border-color:transparent}
+.mQuitar{margin:0;width:auto;padding:0 12px}
 .maqFotos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px}
 .maqFoto{position:relative}
 .maqFoto img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;display:block}
@@ -307,6 +309,7 @@ const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', '
 const TIPOS_INFORME = {
   quincenal: { boton: 'Informe quincenal', titulo: 'INFORME FOTOGRÁFICO QUINCENAL', archivo: 'Informe quincenal' },
   mensual: { boton: 'Reporte mensual', titulo: 'REPORTE FOTOGRÁFICO MENSUAL', archivo: 'Reporte mensual' },
+  sub: { boton: 'Informe para subcontratista', titulo: 'INFORME FOTOGRÁFICO PARA SUBCONTRATISTA', archivo: 'Informe subcontratista' },
   nueva5s: { boton: '5S · Nueva implementación', titulo: 'INFORME DE NUEVA IMPLEMENTACIÓN 5S', sub: 'Nueva implementación', archivo: 'Implementacion 5S', es5s: true },
   mant5s: { boton: '5S · Mantenimiento', titulo: 'INFORME MENSUAL 5S', sub: 'Mantenimiento de implementación', archivo: 'Informe mensual 5S', es5s: true },
   maq: { boton: 'Máquinas y herramientas', titulo: 'INFORME DE MÁQUINAS Y HERRAMIENTAS', archivo: 'Informe maquinas y herramientas', esMaq: true },
@@ -321,6 +324,10 @@ const COLORES_5S = {
 const ORDEN_5S = ['verde', 'amarillo', 'rojo'];
 const es5S = () => !!(TIPOS_INFORME[estado.tipoInforme] && TIPOS_INFORME[estado.tipoInforme].es5s);
 const esMaq = () => estado.tipoInforme === 'maq';
+// La empresa es siempre TOSUD, salvo en el informe para subcontratista (ahí se escribe la subcontratista)
+const EMPRESA_FIJA = 'TOSUD CONSTRUCTORA S.A.';
+const esSub = () => estado.tipoInforme === 'sub';
+const empresaInforme = () => (esSub() ? String(estado.empresaSub || '').trim() : EMPRESA_FIJA);
 const coloresActuales = () => (es5S() ? COLORES_5S : COLORES);
 const ordenActual = () => (es5S() ? ORDEN_5S : ORDEN);
 const colorDe = (c) => coloresActuales()[c] || COLORES[c] || COLORES.amarillo;
@@ -337,7 +344,7 @@ function textoPeriodo() {
   if (!(dia >= 1 && dia <= 31 && mes >= 0 && mes <= 11 && anio > 2000)) return '';
   const mesAnio = `${MESES[mes]} ${anio}`;
   if (estado.tipoInforme === 'nueva5s') return '';
-  if (estado.tipoInforme !== 'quincenal') return mesAnio;
+  if (estado.tipoInforme !== 'quincenal' && estado.tipoInforme !== 'sub') return mesAnio;
   return `${dia <= 15 ? '1°' : '2°'} quincena de ${mesAnio}`;
 }
 
@@ -378,13 +385,23 @@ async function cargar() {
 }
 
 // ---------- Datos del informe ----------
-const campos = ['empresa', 'obra', 'fecha', 'autor'];
+const campos = ['obra', 'fecha', 'autor'];
+function pintarEmpresa() {
+  const e = $('empresa');
+  e.readOnly = !esSub();
+  e.classList.toggle('fija', !esSub());
+  $('lblEmpresa').textContent = esSub() ? 'Empresa subcontratista *' : 'Empresa';
+  e.placeholder = esSub() ? 'Ej: Instalaciones del Sur S.R.L.' : '';
+  e.value = esSub() ? (estado.empresaSub || '') : EMPRESA_FIJA;
+}
+$('empresa').addEventListener('input', () => { if (esSub()) { estado.empresaSub = $('empresa').value; guardar(); } });
 function pintarTipo() {
   document.querySelectorAll('#tipoInf button').forEach((b) => {
     b.setAttribute('aria-pressed', String(b.dataset.tipo === estado.tipoInforme));
   });
   const per = textoPeriodo();
   $('periodoTxt').textContent = per ? `Período: ${per} (según la fecha)` : '';
+  pintarEmpresa();
   $('box5s').classList.toggle('hidden', !es5S());
   $('pasoHallazgos').classList.toggle('hidden', es5S() || esMaq());
   $('paso5s').classList.toggle('hidden', !es5S());
@@ -697,9 +714,10 @@ function armarPdf() {
   dato('Obra:', estado.obra, M, AN / 2);
   dato('Fecha:', estado.fecha, M + AN / 2, AN / 2);
   y += 6;
-  if (estado.empresa) { dato('Empresa:', estado.empresa, M, AN / 2); }
+  dato(esSub() ? 'Subcontratista:' : 'Empresa:', empresaInforme(), M, AN / 2);
   if (estado.autor) { dato('Realizado por:', estado.autor, M + AN / 2, AN / 2); }
-  if (estado.empresa || estado.autor) y += 6;
+  y += 6;
+  if (esSub()) { dato('Contratista principal:', EMPRESA_FIJA, M, AN); y += 6; }
   y += 2;
 
   // Resumen por S (solo 5S)
@@ -1208,7 +1226,7 @@ function armarPdfMaq() {
   const cuenta = (k) => lista.filter((m) => m.estado === k).length;
   portadaEstandar5S(doc, 'INFORME DE MÁQUINAS', 'Y HERRAMIENTAS', [
     ['Período', textoPeriodo() || estado.fecha], ['Fecha', estado.fecha],
-    ['Elaborado por', estado.autor], ['Empresa', estado.empresa]], {
+    ['Elaborado por', estado.autor], ['Empresa', empresaInforme()]], {
     area: 'Control de máquinas y herramientas',
     frase: 'Relevamiento fotográfico del estado de máquinas, equipos y herramientas en obra.',
     titulo2: 27,
@@ -1369,7 +1387,7 @@ function armarPdfMensual5S() {
   const fit = (f, w, h) => { const k = Math.min(w / f.w, h / f.h); return { w: f.w * k, h: f.h * k }; };
   portadaEstandar5S(doc, 'INFORME MENSUAL', 'METODOLOGÍA 5S', [
     ['Período', textoPeriodo() || estado.fecha], ['Fecha', estado.fecha],
-    ['Elaborado por', estado.autor], ['Empresa', estado.empresa]]);
+    ['Elaborado por', estado.autor], ['Empresa', empresaInforme()]]);
   doc.addPage(); y = TOP + 2;
   const tituloSec = (t) => {
     doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.setTextColor(...NAVY); doc.text(t, M, y + 5);
@@ -1506,7 +1524,7 @@ function armarPdf5S() {
 
   portadaEstandar5S(doc, 'IMPLEMENTACIÓN DE', 'METODOLOGÍA 5S', [
     ['Tipo de informe', 'Nueva implementación'], ['Fecha', estado.fecha],
-    ['Elaborado por', estado.autor], ['Empresa', estado.empresa]]);
+    ['Elaborado por', estado.autor], ['Empresa', empresaInforme()]]);
   doc.addPage(); y = TOP + 2;
   doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.setTextColor(...NAVY); doc.text('RESUMEN DE AVANCE', M, y + 5);
   doc.setFillColor(...NAVY); doc.rect(M, y + 7.5, 12, 0.9, 'F');
@@ -1670,7 +1688,7 @@ function armarPdf5S() {
 }
 
 function nombreArchivo() {
-  const base = `${TIPOS_INFORME[estado.tipoInforme].archivo} ${estado.obra || ''} ${String(estado.fecha || '').replace(/\//g, '-')}`;
+  const base = `${TIPOS_INFORME[estado.tipoInforme].archivo} ${esSub() ? empresaInforme() + ' ' : ''}${estado.obra || ''} ${String(estado.fecha || '').replace(/\//g, '-')}`;
   return base.replace(/[^\w\s\-áéíóúñÁÉÍÓÚÑ]/g, '').replace(/\s+/g, ' ').trim() + '.pdf';
 }
 
@@ -1683,7 +1701,7 @@ function aviso(msg) {
 function validar() {
   $('estado').classList.remove('error');
   if (!estado.tipoInforme) return aviso('Elegí qué informe vas a hacer (paso 1).');
-  if (!estado.empresa.trim()) return aviso('Completá la empresa en el paso 1.');
+  if (esSub() && !empresaInforme()) return aviso('Escribí el nombre de la empresa subcontratista en el paso 1.');
   if (!estado.obra.trim()) return aviso('Completá la obra o establecimiento en el paso 1.');
   if (es5S()) { const e5 = validar5S(); if (e5) return aviso(e5); }
   else if (esMaq()) { const em = validarMaq(); if (em) return aviso(em); }
@@ -1755,7 +1773,7 @@ function armarDatos() {
     origen: 'web',
     version: 1,
     informeId: estado.informeId || (estado.informeId = nuevoId()),
-    empresa: corta(estado.empresa, 200),
+    empresa: corta(empresaInforme(), 200),
     obra: corta(estado.obra, 300),
     obraNormalizada: corta(estado.obra, 300).toLowerCase().replace(/\s+/g, ' '),
     fecha: corta(estado.fecha, 20),

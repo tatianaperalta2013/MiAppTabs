@@ -73,7 +73,7 @@ export function armarHtmlWeb({ periodo, filtros, emitidoPor, r, lista }) {
   ${r.porAutor.map((a) => `<tr><td>${esc(a.nombre)}</td><td class="peq">${esc(a.empresa)}</td><td class="num">${a.total}</td><td class="num">${fechaTexto(a.ultima)}</td></tr>`).join('')}</table>
 
   ${r.hys.informes ? `
-  <h2>HyS · Quincenal y mensual</h2>
+  <h2>HyS · Quincenal, mensual y subcontratistas</h2>
   <p class="peq">${r.hys.informes} informe(s) · ${r.hys.hallazgos} hallazgo(s)</p>
   <table class="bt">${Object.keys(COLORES_WEB).map((k) => `<tr><td class="nom">${COLORES_WEB[k].nombre}</td><td>${barra(r.hys.porColor[k], maxColor, COLORES_WEB[k].hex)}</td><td class="num" style="width:8%">${r.hys.porColor[k]}</td></tr>`).join('')}</table>
   ${r.hys.categorias.length ? `<p class="peq"><b>Desvíos por categoría</b></p><table class="bt">${r.hys.categorias.map((c) => `<tr><td class="nom">${esc(c.nombre)}</td><td>${barra(c.veces, maxCat, '#E30613')}</td><td class="num" style="width:8%">${c.veces}</td></tr>`).join('')}</table>` : ''}

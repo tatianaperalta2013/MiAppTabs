@@ -4,6 +4,7 @@
 export const TIPOS_WEB = {
   quincenal: { nombre: 'Informe quincenal', corto: 'Quincenal', color: '#378ADD' },
   mensual: { nombre: 'Reporte mensual', corto: 'Mensual', color: '#9B59B6' },
+  sub: { nombre: 'Informe para subcontratista', corto: 'Subcontratista', color: '#C0392B' },
   nueva5s: { nombre: '5S · Nueva implementación', corto: '5S Implem.', color: '#1ABC9C' },
   mant5s: { nombre: '5S · Mantenimiento mensual', corto: '5S Mensual', color: '#F4A836' },
   maq: { nombre: 'Máquinas y herramientas', corto: 'Máquinas', color: '#7F8C8D' },
@@ -135,7 +136,7 @@ export function analizarWeb(lista) {
 
   // HyS (quincenal + mensual)
   const desvios = {}, cats = {};
-  lista.filter((x) => x.tipo === 'quincenal' || x.tipo === 'mensual').forEach((x) => {
+  lista.filter((x) => x.tipo === 'quincenal' || x.tipo === 'mensual' || x.tipo === 'sub').forEach((x) => {
     r.hys.informes++;
     x.hallazgos.forEach((h) => {
       r.hys.hallazgos++;

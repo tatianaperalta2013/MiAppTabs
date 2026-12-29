@@ -210,7 +210,7 @@ export default function ReportesWebScreen() {
 
           {r.hys.informes > 0 && (
             <View style={styles.bloque}>
-              <Text style={styles.bloqueTit}>HyS · Quincenal y mensual</Text>
+              <Text style={styles.bloqueTit}>HyS · Quincenal, mensual y subcontratistas</Text>
               <Text style={styles.gris}>{r.hys.informes} informe(s) · {r.hys.hallazgos} hallazgo(s)</Text>
               {Object.keys(COLORES_WEB).map((k) => <Barra key={k} nombre={COLORES_WEB[k].nombre} v={r.hys.porColor[k]} max={maxColor} color={COLORES_WEB[k].hex} />)}
               {r.hys.top.length > 0 && <Text style={styles.subTit}>Desvíos que más se repiten</Text>}
