@@ -54,6 +54,27 @@ function formatearFechaHoy() {
   return `${dia}/${mes}/${anio}`;
 }
 
+// Achica la foto (lado más largo 1280 px, JPEG 70%) y la devuelve en base64 para el PDF.
+// Si no se puede achicar, usa la foto original.
+const LADO_MAX = 1280;
+async function fotoParaPdf(uri) {
+  try {
+    const { ImageManipulator, SaveFormat } = require('expo-image-manipulator');
+    const original = await ImageManipulator.manipulate(uri).renderAsync();
+    let imagen = original;
+    if (Math.max(original.width, original.height) > LADO_MAX) {
+      const ctx = ImageManipulator.manipulate(uri);
+      ctx.resize(original.width >= original.height ? { width: LADO_MAX } : { height: LADO_MAX });
+      imagen = await ctx.renderAsync();
+    }
+    const r = await imagen.saveAsync({ format: SaveFormat.JPEG, compress: 0.7, base64: true });
+    if (r.base64) return r.base64;
+  } catch (e) {
+    console.log('No se pudo achicar la foto, uso la original:', e?.message || e);
+  }
+  return FileSystem.readAsStringAsync(uri, { encoding: FileSystem.EncodingType.Base64 });
+}
+
 export default function InformeFotograficoScreen({ navigation }) {
   const visita = useVisita();
   const [etapa, setEtapa] = useState('datos'); // 'datos' o 'lista'
@@ -256,12 +277,11 @@ export default function InformeFotograficoScreen({ navigation }) {
     const filasHtml = [];
 
     for (const h of hallazgos) {
-      const fotosBase64 = await Promise.all(
-        h.fotos.map(async (uri) => {
-          const base64 = await FileSystem.readAsStringAsync(uri, { encoding: FileSystem.EncodingType.Base64 });
-          return base64;
-        })
-      );
+      // De a una foto por vez y achicadas: con fotos en tamaño original el PDF sale en blanco por falta de memoria
+      const fotosBase64 = [];
+      for (const uri of h.fotos) {
+        fotosBase64.push(await fotoParaPdf(uri));
+      }
 
       fotosBase64.forEach((base64, index) => {
         const esLaPrimera = index === 0;
