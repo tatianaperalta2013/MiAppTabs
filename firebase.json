@@ -1,6 +1,6 @@
 {
   "hosting": {
-    "site": "informes-tosud",
+    "site": "audithys",
     "public": "docs",
     "ignore": ["firebase.json", "**/.*"],
     "cleanUrls": true,
