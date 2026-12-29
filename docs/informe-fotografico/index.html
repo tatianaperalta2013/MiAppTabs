@@ -60,6 +60,7 @@ header.top p{margin:6px 0 0;color:#b5d4f4;font-size:15px}
       <button type="button" data-tipo="mensual" aria-pressed="false">Reporte mensual</button>
       <button type="button" data-tipo="nueva5s" aria-pressed="false">5S · Nueva implementación</button>
       <button type="button" data-tipo="mant5s" aria-pressed="false">5S · Mantenimiento (informe mensual)</button>
+      <button type="button" data-tipo="maq" aria-pressed="false">🔧 Máquinas y herramientas</button>
     </div>
     <p class="ayuda" id="periodoTxt" style="margin-top:6px"></p>
     <div id="box5s" class="hidden"></div>
@@ -126,7 +127,19 @@ header.top p{margin:6px 0 0;color:#b5d4f4;font-size:15px}
 .compBtns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
 .compBtns button{min-height:36px;padding:2px;font-size:11.5px;line-height:1.15;background:#fff;color:var(--ink);border:1.5px solid var(--li)}
 .compBtns button[aria-pressed=true]{background:var(--c);border-color:var(--c);color:#fff}
-.mQuitar{background:#fde8e8;color:#b3261e;min-height:34px;font-size:13px;margin-top:6px}
+.mEst{display:grid;grid-template-columns:1fr;gap:5px;margin-bottom:8px}
+.mEst button{min-height:40px;font-size:13.5px;background:#f1f4f8;color:var(--ink);border:2px solid transparent;text-align:left;padding:0 10px}
+.mEst button[aria-pressed=true]{border-color:var(--c);background:#fff;box-shadow:inset 0 0 0 1px var(--c);font-weight:700}
+#pasoMaq input{width:100%}
+.maqCard{border:1px solid var(--li);border-radius:12px;padding:12px;margin-top:12px;background:#fff}
+.maqCab{display:flex;justify-content:space-between;align-items:center;font-size:16px;color:var(--az)}
+.maqCab .mQuitar{margin:0;width:auto;padding:0 12px}
+.maqFotos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px}
+.maqFoto{position:relative}
+.maqFoto img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;display:block}
+.maqFoto button{position:absolute;top:4px;right:4px;width:28px;height:28px;min-height:0;padding:0;border-radius:50%;background:#000a;color:#fff;font-size:14px}
+.btnAgregarMaq{width:100%;margin-top:14px;min-height:52px;font-size:16px;font-weight:700;background:#fff;color:var(--az);border:2px dashed var(--az)}
+background:#fde8e8;color:#b3261e;min-height:34px;font-size:13px;margin-top:6px}
 .estados{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}
 .estados button{background:#f1f4f8;color:var(--ink);border:2px solid transparent;font-size:13px;min-height:44px;padding:0 4px}
 .estados button[aria-pressed=true]{border-color:var(--c);background:#fff;box-shadow:inset 0 0 0 1px var(--c)}
@@ -138,6 +151,13 @@ header.top p{margin:6px 0 0;color:#b5d4f4;font-size:15px}
 .mens .quitar{background:#fde8e8;color:#b3261e;min-height:36px;font-size:13px;margin-top:6px}
 </style>
   <div id="paso5s" class="hidden"></div>
+  <section class="paso hidden" id="pasoMaq"></section>
+  <datalist id="listaEquipos">
+    <option value="Guinche"><option value="Montacargas"><option value="Grúa torre"><option value="Autoelevador"><option value="Aparejo / malacate"><option value="Eslingas y accesorios de izaje">
+    <option value="Hormigonera"><option value="Vibrador de hormigón"><option value="Bomba de hormigón"><option value="Grupo electrógeno"><option value="Compresor"><option value="Soldadora"><option value="Minicargadora"><option value="Retroexcavadora"><option value="Andamio motorizado">
+    <option value="Amoladora"><option value="Taladro"><option value="Rotomartillo"><option value="Sierra circular"><option value="Tronzadora"><option value="Dobladora / cortadora de hierro">
+    <option value="Tablero eléctrico"><option value="Prolongación / alargue"><option value="Escalera">
+  </datalist>
 
 <style>
 .estado{font-size:14px;color:var(--mu);text-align:center;margin:8px 0 0;min-height:1.5em}
@@ -292,6 +312,7 @@ const TIPOS_INFORME = {
   mensual: { boton: 'Reporte mensual', titulo: 'REPORTE FOTOGRÁFICO MENSUAL', archivo: 'Reporte mensual' },
   nueva5s: { boton: '5S · Nueva implementación', titulo: 'INFORME DE NUEVA IMPLEMENTACIÓN 5S', sub: 'Nueva implementación', archivo: 'Implementacion 5S', es5s: true },
   mant5s: { boton: '5S · Mantenimiento', titulo: 'INFORME MENSUAL 5S', sub: 'Mantenimiento de implementación', archivo: 'Informe mensual 5S', es5s: true },
+  maq: { boton: 'Máquinas y herramientas', titulo: 'INFORME DE MÁQUINAS Y HERRAMIENTAS', archivo: 'Informe maquinas y herramientas', esMaq: true },
 };
 const AMBITOS = { obra: { nombre: 'Obra', banco: '5S - Obra en general' }, panol: { nombre: 'Pañol', banco: '5S - Pañol' } };
 const ORDEN_S = ['Seiri – Clasificación', 'Seiton – Organización', 'Seiso – Limpieza', 'Seiketsu – Estandarización', 'Shitsuke – Disciplina'];
@@ -302,6 +323,7 @@ const COLORES_5S = {
 };
 const ORDEN_5S = ['verde', 'amarillo', 'rojo'];
 const es5S = () => !!(TIPOS_INFORME[estado.tipoInforme] && TIPOS_INFORME[estado.tipoInforme].es5s);
+const esMaq = () => estado.tipoInforme === 'maq';
 const coloresActuales = () => (es5S() ? COLORES_5S : COLORES);
 const ordenActual = () => (es5S() ? ORDEN_5S : ORDEN);
 const colorDe = (c) => coloresActuales()[c] || COLORES[c] || COLORES.amarillo;
@@ -367,9 +389,11 @@ function pintarTipo() {
   const per = textoPeriodo();
   $('periodoTxt').textContent = per ? `Período: ${per} (según la fecha)` : '';
   $('box5s').classList.toggle('hidden', !es5S());
-  $('pasoHallazgos').classList.toggle('hidden', es5S());
+  $('pasoHallazgos').classList.toggle('hidden', es5S() || esMaq());
   $('paso5s').classList.toggle('hidden', !es5S());
+  $('pasoMaq').classList.toggle('hidden', !esMaq());
   if (es5S()) pintar5S();
+  if (esMaq()) { if (!maq().length) maq().push(nuevaMaq()); pintarMaq(); }
 }
 $('tipoInf').addEventListener('click', (e) => {
   const b = e.target.closest('[data-tipo]');
@@ -590,7 +614,9 @@ async function obtenerModeloIA() {
 }
 async function mejorarTexto(texto) {
   const modelo = await obtenerModeloIA();
-  const r = await modelo.generateContent(es5S() ? 'Contexto: texto de un informe de implementación de 5S (Seiri, Seiton, Seiso, Seiketsu, Shitsuke) en el pañol o en la obra. Mantené el estilo de informe.\nTexto: ' + texto : texto);
+  const ctx = es5S() ? 'Contexto: texto de un informe de implementación de 5S (Seiri, Seiton, Seiso, Seiketsu, Shitsuke) en el pañol o en la obra. Mantené el estilo de informe.\nTexto: '
+    : esMaq() ? 'Contexto: verificación de condición de una máquina, equipo o herramienta de obra (por ejemplo montacargas, montapersonas, guinche, hormigonera) para un informe de visita técnica de HyS. Si el texto es una lista de puntos verificados, mantené la lista, un punto por renglón con guion, y respetá los "OK". Corregí solo la redacción.\nTexto: ' : '';
+  const r = await modelo.generateContent(ctx + texto);
   return r.response.text().trim().replace(/^["“”']+|["“”']+$/g, '');
 }
 document.addEventListener('click', async (e) => {
@@ -1072,14 +1098,220 @@ function fotoPortada5S() {
   for (const a of inc) for (const sx of S_LISTA) { const v = s5()[a.k].s[sx.k]; if (v.antes[0]) return v.antes[0]; }
   return null;
 }
-function portadaEstandar5S(doc, l1, l2, datos) {
+// ============ MÁQUINAS Y HERRAMIENTAS ============
+const ESTADOS_MAQ = {
+  ok: { n: 'En condiciones', corto: 'EN CONDICIONES', icono: '✅', hex: '#00A854', rgb: [0, 168, 84], color: 'verde', orden: 2 },
+  obs: { n: 'Con observaciones', corto: 'CON OBSERVACIONES', icono: '⚠️', hex: '#F5A623', rgb: [245, 166, 35], color: 'amarillo', orden: 1 },
+  fuera: { n: 'Fuera de servicio', corto: 'FUERA DE SERVICIO', icono: '⛔', hex: '#E30613', rgb: [227, 6, 19], color: 'rojo', orden: 0 },
+};
+const maq = () => {
+  if (!Array.isArray(estado.maq)) estado.maq = [];
+  estado.maq.forEach((m) => { if (!Array.isArray(m.fotos)) m.fotos = m.data ? [{ data: m.data, w: m.w, h: m.h }] : []; });
+  return estado.maq;
+};
+const nuevaMaq = () => ({ equipo: '', ident: '', estado: '', desc: '', fotos: [] });
+function pintarMaq() {
+  const lista = maq().map((m, i) => `
+    <div class="maqCard">
+      <div class="maqCab"><b>Máquina ${i + 1}</b><button type="button" class="mQuitar" data-mq-q="${i}">Quitar</button></div>
+      <label>Máquina / herramienta *</label>
+      <input list="listaEquipos" data-mq-eq="${i}" value="${esc(m.equipo || '')}" placeholder="Elegí o escribí (ej: Montacargas)">
+      <label>N° interno, marca o modelo</label>
+      <input data-mq-id="${i}" value="${esc(m.ident || '')}" placeholder="Opcional">
+      <label>Estado *</label>
+      <div class="mEst">${Object.entries(ESTADOS_MAQ).map(([k, e]) => `<button type="button" data-mq-st="${i}|${k}" aria-pressed="${m.estado === k}" style="--c:${e.hex}">${e.icono} ${e.n}</button>`).join('')}</div>
+      <label for="mq-${i}">Verificación de condición y observaciones</label>
+      <textarea id="mq-${i}" data-mq-ds="${i}" rows="7" placeholder="Escribí todo lo que verificaste: estado de la cabina, cables, puertas, instalación eléctrica, documentación, observaciones…">${esc(m.desc || '')}</textarea>
+      <button type="button" class="btnIA" data-ia="mq-${i}">✨ Mejorar redacción con IA</button><div class="sugIA hidden" id="sug-mq-${i}"></div>
+      <label>Fotos (${m.fotos.length})</label>
+      <div class="maqFotos">${m.fotos.map((f, j) => `<div class="maqFoto"><img src="${f.data}" alt="Foto ${j + 1}"><button type="button" data-mq-qf="${i}|${j}" aria-label="Quitar foto">✕</button></div>`).join('')}</div>
+      <div class="dosBtn" style="margin-top:8px">
+        <button type="button" class="btnAz" data-mq-cam="${i}">📷 Sacar foto</button>
+        <button type="button" class="btnSec" data-mq-gal="${i}">Galería</button>
+      </div>
+    </div>`).join('');
+  $('pasoMaq').innerHTML = `
+    <h2>2. Máquinas y herramientas <span class="avance">${maq().length} máquina(s)</span></h2>
+    <p class="ayuda">Agregá todas las máquinas que revisaste. En cada una escribí la verificación (podés mejorarla con IA) y subí las fotos.</p>
+    ${lista}
+    <button type="button" class="btnAgregarMaq" data-mq-add="1">➕ Agregar máquina</button>`;
+}
+let destinoMaq = -1;
+const inCamM = document.createElement('input'); inCamM.type = 'file'; inCamM.accept = 'image/*'; inCamM.capture = 'environment'; inCamM.className = 'hidden';
+const inGalM = document.createElement('input'); inGalM.type = 'file'; inGalM.accept = 'image/*'; inGalM.multiple = true; inGalM.className = 'hidden';
+document.body.append(inCamM, inGalM);
+async function sumarFotosMaq(e) {
+  const archivos = Array.from(e.target.files || []);
+  e.target.value = '';
+  const m = maq()[destinoMaq];
+  if (!m) return;
+  for (const f of archivos) {
+    try { m.fotos.push(await achicarImagen(f, 1400, 'image/jpeg')); } catch (err) { /* foto ilegible */ }
+  }
+  guardar();
+  const y0 = window.scrollY; pintarMaq(); window.scrollTo(0, y0);
+}
+inCamM.addEventListener('change', sumarFotosMaq);
+inGalM.addEventListener('change', sumarFotosMaq);
+$('pasoMaq').addEventListener('input', (e) => {
+  const t = e.target, d = t.dataset;
+  if (d.mqEq) maq()[+d.mqEq].equipo = t.value;
+  if (d.mqId) maq()[+d.mqId].ident = t.value;
+  if (d.mqDs) maq()[+d.mqDs].desc = t.value;
+  guardar();
+});
+$('pasoMaq').addEventListener('click', (e) => {
+  const cam = e.target.closest('[data-mq-cam]'), gal = e.target.closest('[data-mq-gal]');
+  if (cam) { destinoMaq = +cam.dataset.mqCam; inCamM.click(); return; }
+  if (gal) { destinoMaq = +gal.dataset.mqGal; inGalM.click(); return; }
+  const st = e.target.closest('[data-mq-st]'), q = e.target.closest('[data-mq-q]'), qf = e.target.closest('[data-mq-qf]'), add = e.target.closest('[data-mq-add]');
+  if (q) {
+    const i = +q.dataset.mqQ;
+    confirmar(`¿Quitar la máquina ${i + 1} con su texto y fotos?`, 'Quitar', () => { maq().splice(i, 1); guardar(); pintarMaq(); });
+    return;
+  }
+  if (st || qf || add) {
+    if (st) { const [i, k] = st.dataset.mqSt.split('|'); maq()[+i].estado = k; }
+    if (qf) { const [i, j] = qf.dataset.mqQf.split('|'); maq()[+i].fotos.splice(+j, 1); }
+    if (add) maq().push(nuevaMaq());
+    guardar();
+    const y0 = window.scrollY; pintarMaq(); window.scrollTo(0, y0);
+    if (add) { const cards = document.querySelectorAll('.maqCard'); const ult = cards[cards.length - 1]; if (ult) { ult.scrollIntoView({ block: 'start', behavior: 'smooth' }); } }
+  }
+});
+function validarMaq() {
+  const m = maq();
+  if (!m.length) return 'Agregá al menos una máquina con el botón "➕ Agregar máquina".';
+  for (let i = 0; i < m.length; i++) {
+    if (!(m[i].equipo || '').trim()) return `Máquina ${i + 1}: elegí o escribí qué máquina o herramienta es.`;
+    if (!ESTADOS_MAQ[m[i].estado]) return `Máquina ${i + 1}: marcá el estado.`;
+    if (m[i].estado !== 'ok' && !(m[i].desc || '').trim()) return `Máquina ${i + 1}: escribí la observación (qué tiene o qué se solicita).`;
+  }
+  return '';
+}
+function datosMaq() {
+  return maq().slice(0, 300).map((m) => {
+    const e = ESTADOS_MAQ[m.estado] || ESTADOS_MAQ.obs;
+    const eq = (m.equipo || '').trim();
+    return {
+      texto: ((m.desc || '').trim() || `${eq} en condiciones`).slice(0, 1000),
+      normativa: 'Máquinas y herramientas',
+      categoria: (eq + ((m.ident || '').trim() ? ' · ' + m.ident.trim() : '')).slice(0, 200),
+      color: e.color, comentario: e.n, cantidadFotos: m.fotos.length,
+    };
+  });
+}
+function armarPdfMaq() {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  const PW = 210, PH = 297, M = 14, AN = PW - 2 * M, TOP = 24, BOT = PH - 13;
+  const NAVY = [16, 42, 70], GRIS = [110, 122, 138], CLARO = [240, 244, 248];
+  const fit = (f, w, h) => { const k = Math.min(w / f.w, h / f.h); return { w: f.w * k, h: f.h * k }; };
+  const lista = maq().map((m, i) => ({ ...m, i })).sort((a, b) => ESTADOS_MAQ[a.estado].orden - ESTADOS_MAQ[b.estado].orden || a.i - b.i);
+  const cuenta = (k) => lista.filter((m) => m.estado === k).length;
+  portadaEstandar5S(doc, 'INFORME DE MÁQUINAS', 'Y HERRAMIENTAS', [
+    ['Período', textoPeriodo() || estado.fecha], ['Fecha', estado.fecha],
+    ['Elaborado por', estado.autor], ['Empresa', estado.empresa]], {
+    area: 'Control de máquinas y herramientas',
+    frase: 'Relevamiento fotográfico del estado de máquinas, equipos y herramientas en obra.',
+    titulo2: 27,
+    escalera: [
+      { num: 'IZ', n: 'Equipos de izaje', es: 'Guinche, montacargas, grúa', rgb: [16, 42, 70] },
+      { num: 'EQ', n: 'Equipos de obra', es: 'Hormigonera, compresor', rgb: [30, 136, 229] },
+      { num: 'HE', n: 'Herramientas', es: 'Eléctricas y manuales', rgb: [245, 124, 0] },
+      { num: 'EL', n: 'Instalación eléctrica', es: 'Tableros y prolongaciones', rgb: [249, 168, 37] },
+      { num: 'OT', n: 'Otros equipos', es: 'Según la obra', rgb: [110, 122, 138] },
+    ],
+  });
+  doc.addPage();
+  let y = TOP + 2;
+  const tituloSec = (t) => {
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.setTextColor(...NAVY); doc.text(t, M, y + 5);
+    doc.setFillColor(...NAVY); doc.rect(M, y + 7.5, 12, 0.9, 'F'); y += 13;
+  };
+  tituloSec('RESUMEN');
+  const cw3 = (AN - 8) / 3;
+  Object.entries(ESTADOS_MAQ).forEach(([k, e], i) => {
+    const x = M + i * (cw3 + 4);
+    doc.setFillColor(...CLARO); doc.roundedRect(x, y, cw3, 20, 2, 2, 'F');
+    doc.setFillColor(...e.rgb); doc.rect(x, y, 1.6, 20, 'F');
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(20); doc.setTextColor(...e.rgb); doc.text(String(cuenta(k)), x + 7, y + 13);
+    doc.setFontSize(8); doc.setTextColor(...NAVY); doc.text(e.corto, x + 20, y + 11.5);
+  });
+  y += 26;
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(...GRIS);
+  doc.text(`${lista.length} máquina(s) relevada(s). Primero se muestran las fuera de servicio y las que tienen observaciones.`, M, y); y += 9;
+  // una sección por máquina: texto de verificación a la izquierda y fotos a la derecha
+  const COLT = AN * 0.56, COLF = AN - COLT - 6, XF = M + COLT + 6, LH = 4.3;
+  lista.forEach((m) => {
+    const e = ESTADOS_MAQ[m.estado];
+    // si la máquina entra en una página nueva pero no en lo que queda de esta, empieza en la siguiente
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9.3);
+    const altoTxt = doc.splitTextToSize(limpiar(m.desc || 'En condiciones.'), COLT - 2).length * LH;
+    const altoFot = m.fotos.reduce((t, f) => t + Math.min(COLF * (f.h / f.w), 70) + 5, 0);
+    const alto = 19 + Math.max(altoTxt, altoFot);
+    if (y + Math.min(alto, 70) > BOT || (y + alto > BOT && alto <= BOT - TOP - 2)) { doc.addPage(); y = TOP + 2; }
+    // encabezado de la máquina
+    doc.setFillColor(...NAVY); doc.roundedRect(M, y, AN, 11, 2, 2, 'F');
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(11.5); doc.setTextColor(255, 255, 255);
+    const tit = limpiar(m.equipo).toUpperCase() + (m.ident ? '  ·  ' + limpiar(m.ident) : '');
+    doc.text(doc.splitTextToSize(tit, AN - 56)[0], M + 4, y + 7.3);
+    doc.setFontSize(7.5); const pw = doc.getTextWidth(e.corto) + 8;
+    doc.setFillColor(...e.rgb); doc.roundedRect(PW - M - pw - 3, y + 2.6, pw, 5.8, 2.9, 2.9, 'F');
+    doc.setTextColor(255, 255, 255); doc.text(e.corto, PW - M - pw / 2 - 3, y + 6.6, { align: 'center' });
+    y += 15;
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(...GRIS);
+    doc.text('VERIFICACIÓN DE CONDICIÓN', M, y, { charSpace: 0.4 });
+    if (m.fotos.length) doc.text('MUESTREO FOTOGRÁFICO', XF, y, { charSpace: 0.4 });
+    y += 4;
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9.3); doc.setTextColor(40, 40, 40);
+    const lineas = doc.splitTextToSize(limpiar(m.desc || 'En condiciones.'), COLT - 2);
+    let yt = y, yf = y, li = 0, fi = 0;
+    const fotoH = (f) => Math.min(COLF * (f.h / f.w), 70);
+    while (li < lineas.length || fi < m.fotos.length) {
+      // texto en esta página
+      while (li < lineas.length && yt + LH <= BOT) { doc.text(lineas[li], M, yt + 3.2); yt += LH; li++; }
+      // fotos en esta página
+      while (fi < m.fotos.length) {
+        const f = m.fotos[fi], h = fotoH(f), w = h * (f.w / f.h);
+        if (yf + h > BOT && yf > TOP + 4) break;
+        doc.setFillColor(...CLARO); doc.roundedRect(XF, yf, COLF, h + 2, 2, 2, 'F');
+        doc.addImage(f.data, 'JPEG', XF + (COLF - w) / 2, yf + 1, w, h);
+        yf += h + 5; fi++;
+      }
+      if (li < lineas.length || fi < m.fotos.length) {
+        doc.addPage(); yt = TOP + 2; yf = TOP + 2;
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(9.3); doc.setTextColor(40, 40, 40);
+      }
+    }
+    y = Math.max(yt, yf) + 6;
+    doc.setDrawColor(214, 221, 230); doc.setLineWidth(0.3); doc.line(M, y - 3, PW - M, y - 3);
+    y += 2;
+  });
+  const n = doc.getNumberOfPages();
+  for (let p = 2; p <= n; p++) {
+    doc.setPage(p);
+    const kk = Math.min(26 / LOGO_TOSUD.w, 7 / LOGO_TOSUD.h);
+    doc.addImage(LOGO_TOSUD.data, 'PNG', M, 8, LOGO_TOSUD.w * kk, LOGO_TOSUD.h * kk);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(...NAVY);
+    doc.text(`MÁQUINAS Y HERRAMIENTAS · ${limpiar(estado.obra)}`.slice(0, 80), PW - M, 12, { align: 'right' });
+    doc.setFillColor(...NAVY); doc.rect(M, 17, AN, 0.8, 'F');
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...GRIS);
+    doc.text(`${p} / ${n}`, PW - M, PH - 9, { align: 'right' });
+  }
+  return doc;
+}
+
+function portadaEstandar5S(doc, l1, l2, datos, opt) {
+  opt = opt || {};
+  const ESC = opt.escalera || S_LISTA.map((sx) => ({ num: sx.num, n: sx.n, es: sx.es, rgb: sx.rgb }));
   const PW = 210, PH = 297, M = 16, NAVY = [16, 42, 70], NAVY2 = [27, 58, 92], GRIS = [110, 122, 138];
   // encabezado blanco: logo y área
   { const kk = Math.min(52 / LOGO_TOSUD.w, 13 / LOGO_TOSUD.h); doc.addImage(LOGO_TOSUD.data, 'PNG', M, 14, LOGO_TOSUD.w * kk, LOGO_TOSUD.h * kk); }
   doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(...NAVY);
   doc.text('HIGIENE Y SEGURIDAD', PW - M, 19, { align: 'right', charSpace: 0.6 });
   doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(...GRIS);
-  doc.text('Programa de orden y limpieza 5S', PW - M, 24, { align: 'right' });
+  doc.text(opt.area || 'Programa de orden y limpieza 5S', PW - M, 24, { align: 'right' });
   doc.setDrawColor(214, 221, 230); doc.setLineWidth(0.3); doc.line(M, 34, PW - M, 34);
   // bloque principal azul con corte diagonal
   doc.setFillColor(...NAVY);
@@ -1089,23 +1321,23 @@ function portadaEstandar5S(doc, l1, l2, datos) {
   // título
   doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(160, 180, 204);
   doc.text('INFORME TÉCNICO', M, 64, { charSpace: 1 });
-  doc.setFillColor(...S_LISTA[0].rgb); doc.rect(M, 68, 14, 1.2, 'F');
+  doc.setFillColor(...ESC[0].rgb); doc.rect(M, 68, 14, 1.2, 'F');
   doc.setFont('helvetica', 'bold'); doc.setTextColor(255, 255, 255);
   doc.setFontSize(21); doc.text(l1, M, 84);
-  doc.setFontSize(29); doc.text(l2, M, 97);
+  doc.setFontSize(opt.titulo2 || 29); doc.text(l2, M, 97);
   doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(190, 205, 222);
-  doc.splitTextToSize('Seguimiento de la metodología de orden, limpieza y estandarización en pañol y obra.', 88).forEach((l, i) => doc.text(l, M, 108 + i * 5));
+  doc.splitTextToSize(opt.frase || 'Seguimiento de la metodología de orden, limpieza y estandarización en pañol y obra.', 88).forEach((l, i) => doc.text(l, M, 108 + i * 5));
   // las 5 S en escalera
-  S_LISTA.forEach((sx, i) => {
+  ESC.forEach((sx, i) => {
     const x = 132 + i * 3, yy = 54 + i * 17, w = PW - M - x;
     doc.setFillColor(255, 255, 255); doc.roundedRect(x, yy, w, 13, 1.5, 1.5, 'F');
     doc.setFillColor(...sx.rgb); doc.roundedRect(x, yy, 13, 13, 1.5, 1.5, 'F'); doc.rect(x + 8, yy, 5, 13, 'F');
     doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(255, 255, 255); doc.text(sx.num, x + 6.5, yy + 8.4, { align: 'center' });
-    doc.setTextColor(...NAVY); doc.setFontSize(9.5); doc.text(sx.n.toUpperCase(), x + 17, yy + 6);
+    doc.setTextColor(...NAVY); doc.setFontSize(sx.n.length > 14 ? 8 : 9.5); doc.text(sx.n.toUpperCase(), x + 17, yy + 6);
     doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...GRIS); doc.text(sx.es, x + 17, yy + 10.4);
   });
   // franja de colores
-  S_LISTA.forEach((sx, i) => { doc.setFillColor(...sx.rgb); doc.rect(M + i * (PW - 2 * M) / 5, 166, (PW - 2 * M) / 5, 1.6, 'F'); });
+  ESC.forEach((sx, i) => { doc.setFillColor(...sx.rgb); doc.rect(M + i * (PW - 2 * M) / 5, 166, (PW - 2 * M) / 5, 1.6, 'F'); });
   // datos del informe
   let y = 182;
   doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(...GRIS);
@@ -1457,6 +1689,7 @@ function validar() {
   if (!estado.empresa.trim()) return aviso('Completá la empresa en el paso 1.');
   if (!estado.obra.trim()) return aviso('Completá la obra o establecimiento en el paso 1.');
   if (es5S()) { const e5 = validar5S(); if (e5) return aviso(e5); }
+  else if (esMaq()) { const em = validarMaq(); if (em) return aviso(em); }
   else if (estado.hallazgos.length === 0) return aviso('Agregá al menos un hallazgo.');
   if (!window.jspdf) return aviso('No se pudo cargar el generador de PDF. Revisá la conexión y recargá la página.');
   return true;
@@ -1468,7 +1701,7 @@ $('btnPdf').addEventListener('click', () => {
   $('estado').textContent = 'Generando PDF…';
   setTimeout(async () => {
     try {
-      const doc = es5S() ? armarPdf5S() : armarPdf();
+      const doc = es5S() ? armarPdf5S() : esMaq() ? armarPdfMaq() : armarPdf();
       const nombre = nombreArchivo();
       doc.save(nombre);
       ultimoPdf = new File([doc.output('blob')], nombre, { type: 'application/pdf' });
@@ -1492,7 +1725,7 @@ $('btnCompartir').addEventListener('click', async () => {
 });
 $('btnReset').addEventListener('click', () => {
   confirmar('¿Empezar un informe nuevo? Se borran los hallazgos de este informe (la empresa y tu nombre se mantienen).', 'Empezar nuevo', () => {
-    estado.hallazgos = []; estado.obra = ''; estado.fecha = hoy(); estado.informeId = nuevoId(); estado.s5 = null;
+    estado.hallazgos = []; estado.obra = ''; estado.fecha = hoy(); estado.informeId = nuevoId(); estado.s5 = null; estado.maq = [];
     ultimoPdf = null; $('btnCompartir').classList.add('hidden'); $('estado').textContent = '';
     pintarDatos(); pintarLista(); guardar();
   });
@@ -1532,8 +1765,8 @@ function armarDatos() {
     autor: corta(estado.autor, 150),
     tipoInforme: estado.tipoInforme,
     periodo: textoPeriodo(),
-    cantidadHallazgos: (es5S() ? datos5S() : estado.hallazgos).length,
-    hallazgos: es5S() ? datos5S() : estado.hallazgos.slice(0, 300).map((h) => ({
+    cantidadHallazgos: (es5S() ? datos5S() : esMaq() ? datosMaq() : estado.hallazgos).length,
+    hallazgos: es5S() ? datos5S() : esMaq() ? datosMaq() : estado.hallazgos.slice(0, 300).map((h) => ({
       texto: corta(h.texto, 1000),
       normativa: corta(h.normativa, 300),
       categoria: corta(h.categoria, 200),

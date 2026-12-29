@@ -6,6 +6,7 @@ export const TIPOS_WEB = {
   mensual: { nombre: 'Reporte mensual', corto: 'Mensual', color: '#9B59B6' },
   nueva5s: { nombre: '5S · Nueva implementación', corto: '5S Implem.', color: '#1ABC9C' },
   mant5s: { nombre: '5S · Mantenimiento mensual', corto: '5S Mensual', color: '#F4A836' },
+  maq: { nombre: 'Máquinas y herramientas', corto: 'Máquinas', color: '#7F8C8D' },
 };
 
 export const COLORES_WEB = {
@@ -113,6 +114,7 @@ export function analizarWeb(lista) {
     porMes: [],
     hys: { informes: 0, hallazgos: 0, porColor: { rojo: 0, naranja: 0, amarillo: 0, verde: 0 }, top: [], categorias: [] },
     mant5s: { informes: 0, fotos: 0, bien: 0, mejorar: 0, porS: S_WEB.map((s) => ({ ...s, bien: 0, mejorar: 0 })) },
+    maq: { informes: 0, equipos: 0, ok: 0, obs: 0, fuera: 0, top: [] },
     nueva5s: { informes: 0, porS: S_WEB.map((s) => ({ ...s, suma: 0, cant: 0, logrado: 0, proceso: 0, pendiente: 0, prom: null })) },
   };
 
@@ -176,6 +178,21 @@ export function analizarWeb(lista) {
     });
   });
   r.nueva5s.porS.forEach((s) => { s.prom = s.cant ? Math.round(s.suma / s.cant) : null; });
+
+  // Máquinas y herramientas: cada hallazgo es una máquina (categoria = "Equipo · N°"), verde / amarillo / rojo
+  const eqs = {};
+  lista.filter((x) => x.tipo === 'maq').forEach((x) => {
+    r.maq.informes++;
+    x.hallazgos.forEach((h) => {
+      r.maq.equipos++;
+      const k = h.color === 'verde' ? 'ok' : h.color === 'rojo' ? 'fuera' : 'obs';
+      r.maq[k]++;
+      const nombre = nombrePropio(String(h.categoria || '').split('·')[0]) || 'Sin nombre';
+      eqs[nombre] = eqs[nombre] || { nombre, total: 0, ok: 0, obs: 0, fuera: 0 };
+      eqs[nombre].total++; eqs[nombre][k]++;
+    });
+  });
+  r.maq.top = Object.values(eqs).sort((a, b) => (b.fuera + b.obs) - (a.fuera + a.obs) || b.total - a.total).slice(0, 12);
 
   return r;
 }

@@ -244,6 +244,19 @@ export default function ReportesWebScreen() {
             </View>
           )}
 
+          {r.maq.informes > 0 && (
+            <View style={styles.bloque}>
+              <Text style={styles.bloqueTit}>Máquinas y herramientas</Text>
+              <Text style={styles.gris}>{r.maq.informes} informe(s) · {r.maq.equipos} máquina(s) · ✅ {r.maq.ok} en condiciones · ⚠️ {r.maq.obs} con observaciones · ⛔ {r.maq.fuera} fuera de servicio</Text>
+              {r.maq.top.map((e) => (
+                <View key={e.nombre} style={styles.renglon}>
+                  <Text style={[styles.blanco, { flex: 1 }]}>{e.nombre}</Text>
+                  <Text style={styles.gris}>✅ {e.ok}  ⚠️ {e.obs}  ⛔ {e.fuera}</Text>
+                </View>
+              ))}
+            </View>
+          )}
+
           {r.nueva5s.informes > 0 && (
             <View style={styles.bloque}>
               <Text style={styles.bloqueTit}>5S · Nueva implementación</Text>

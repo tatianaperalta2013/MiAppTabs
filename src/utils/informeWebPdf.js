@@ -88,6 +88,12 @@ export function armarHtmlWeb({ periodo, filtros, emitidoPor, r, lista }) {
   ${r.mant5s.porS.map((s) => { const t = s.bien + s.mejorar; const p = t ? Math.round((s.mejorar / t) * 100) : 0;
     return `<tr><td><b style="color:${s.hex}">${s.num}</b> ${s.n} · ${s.es}</td><td class="num">${s.bien}</td><td class="num">${s.mejorar}</td><td>${t ? barra(p, 100, '#F57C00') + `<span class="peq">${p}%</span>` : '<span class="peq">sin fotos</span>'}</td></tr>`; }).join('')}</table>` : ''}
 
+  ${r.maq.informes ? `
+  <h2>Máquinas y herramientas</h2>
+  <p class="peq">${r.maq.informes} informe(s) · ${r.maq.equipos} máquina(s) · ${r.maq.ok} en condiciones · ${r.maq.obs} con observaciones · ${r.maq.fuera} fuera de servicio</p>
+  <table><tr><th>Máquina / herramienta</th><th style="width:13%">Revisadas</th><th style="width:15%">En condiciones</th><th style="width:16%">Con observ.</th><th style="width:15%">Fuera de serv.</th></tr>
+  ${r.maq.top.map((e) => `<tr><td>${esc(e.nombre)}</td><td class="num">${e.total}</td><td class="num">${e.ok}</td><td class="num">${e.obs}</td><td class="num" style="color:#E30613">${e.fuera}</td></tr>`).join('')}</table>` : ''}
+
   ${r.nueva5s.informes ? `
   <h2>5S · Nueva implementación</h2>
   <p class="peq">${r.nueva5s.informes} informe(s). Avance promedio de cada S (pañol y obra).</p>
