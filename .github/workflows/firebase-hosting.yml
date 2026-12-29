@@ -1,0 +1,28 @@
+# Publica la carpeta docs (página de informes) en Firebase Hosting: https://audithys.web.app
+# Se ejecuta sola cuando cambia algo en docs/ y también se puede ejecutar a mano desde la pestaña Actions.
+name: Publicar informes en Firebase
+
+on:
+  push:
+    branches: [main]
+    paths: ['docs/**', 'firebase.json']
+  workflow_dispatch:
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    env:
+      TIENE_CLAVE: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Falta la clave
+        if: env.TIENE_CLAVE != 'true'
+        run: echo "Todavía no se cargó el secreto FIREBASE_SERVICE_ACCOUNT en GitHub. No se publica nada."
+      - name: Publicar en Firebase Hosting
+        if: env.TIENE_CLAVE == 'true'
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          channelId: live
+          projectId: audithys
