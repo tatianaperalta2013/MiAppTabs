@@ -422,36 +422,36 @@ function pintarMes() {
   const m = mes();
   $('pasoMes').innerHTML = `
     <h2>2. Datos del mes</h2>
-    <p class="ayuda">Completá lo que corresponda. Lo que dejes vacío no sale en el PDF.</p>
+    <p class="ayuda">Los campos con * son obligatorios. En las cantidades, si no hubo, poné 0.</p>
     <h3 class="mesTit">Estado actual de la obra</h3>
-    ${campoMes('estadoObra', 'Etapa y avance de la obra', 'Ej: La obra se encuentra en etapa de albañilería y carpetería…', 4, true)}
+    ${campoMes('estadoObra', 'Etapa y avance de la obra *', 'Ej: La obra se encuentra en etapa de albañilería y carpetería…', 4, true)}
     <h3 class="mesTit">Empresas presentes en obra <span class="avance">Total: ${totalPersonas()} personas</span></h3>
     ${m.empresas.map((e, i) => `
       <div class="empFila">
         <div class="empCab">
-          <input data-emp="${i}|nombre" value="${esc(e.nombre || '')}" placeholder="Empresa (ej: Ferdieme – electricistas)">
-          <input data-emp="${i}|personas" value="${esc(e.personas || '')}" inputmode="numeric" placeholder="Pers." class="empNum">
+          <input id="emp-${i}-nombre" data-emp="${i}|nombre" value="${esc(e.nombre || '')}" placeholder="Empresa (ej: Ferdieme – electricistas)">
+          <input id="emp-${i}-personas" data-emp="${i}|personas" value="${esc(e.personas || '')}" inputmode="numeric" placeholder="Pers." class="empNum">
           ${i > 0 ? `<button type="button" class="empQuitar" data-emp-q="${i}" aria-label="Quitar empresa">✕</button>` : ''}
         </div>
         <textarea data-emp="${i}|tareas" rows="2" placeholder="Tareas que realizó en el mes (opcional)">${esc(e.tareas || '')}</textarea>
       </div>`).join('')}
     <button type="button" class="btnSec" data-emp-add="1" style="width:100%;margin-top:6px">+ Agregar empresa</button>
     <h3 class="mesTit">Inspecciones recibidas (GCBA, SRT, ART, etc.)</h3>
-    ${campoMes('inspecciones', 'Detalle', 'Ej: Se recibió inspección de la ART el 19/11. Se adjunta en el TACOP. (Dejá vacío si no hubo)', 2)}
+    ${campoMes('inspecciones', 'Detalle * (si no hubo, escribí "No se recibieron inspecciones")', 'Ej: Se recibió inspección de la ART el 19/11. Se adjunta en el TACOP.', 2)}
     <h3 class="mesTit">Accidentes – incidentes</h3>
-    <div class="mesNums">${numMes('accidentes', 'Accidentes')}${numMes('incidentes', 'Incidentes')}</div>
+    <div class="mesNums">${numMes('accidentes', 'Accidentes *')}${numMes('incidentes', 'Incidentes *')}</div>
     ${campoMes('accDetalle', 'Detalle (opcional)', 'Ej: 1 accidente (TOSUD). Se adjunta informe en el TACOP.', 2)}
     <h3 class="mesTit">Capacitaciones – inducciones</h3>
-    <div class="mesNums">${numMes('inducciones', 'Inducciones')}${numMes('capMensual', 'Capacitación mensual')}${numMes('capEspecificas', 'Capacitaciones específicas')}</div>
+    <div class="mesNums">${numMes('inducciones', 'Inducciones *')}${numMes('capMensual', 'Capacitación mensual *')}${numMes('capEspecificas', 'Capacitaciones específicas *')}</div>
     ${campoMes('capDetalle', 'Temas (opcional)', 'Ej: Uso de EPP, riesgo eléctrico, uso de montacargas, plan de evacuación…', 2)}
     <h3 class="mesTit">Sanciones realizadas</h3>
-    <div class="mesNums">${numMes('apercibimientos', 'Apercibimientos')}${numMes('suspensiones', 'Suspensiones')}</div>
+    <div class="mesNums">${numMes('apercibimientos', 'Apercibimientos *')}${numMes('suspensiones', 'Suspensiones *')}</div>
     ${campoMes('sanDetalle', 'Detalle (opcional)', 'Ej: 1 apercibimiento a TOSUD por no uso de arnés.', 2)}
-    <h3 class="mesTit">Otros documentos generados</h3>
+    <h3 class="mesTit">Otros documentos generados *</h3>
     <div class="docsMes">${DOCS_MES.map((d) => `<button type="button" data-doc="${esc(d)}" aria-pressed="${m.docs.includes(d)}">${esc(d)}</button>`).join('')}</div>
     ${campoMes('docsOtros', 'Otros documentos (opcional)', 'Ej: 10 check list según cronograma', 2)}
     <h3 class="mesTit">Tareas desarrolladas durante el mes</h3>
-    ${campoMes('tareas', 'Tareas de TOSUD y de las empresas', 'Ej: Durante el mes se continuó con el hormigonado de troneras en 4SS…', 5, true)}
+    ${campoMes('tareas', 'Tareas de TOSUD y de las empresas *', 'Ej: Durante el mes se continuó con el hormigonado de troneras en 4SS…', 5, true)}
     <h3 class="mesTit">Observaciones / otros comentarios</h3>
     ${campoMes('observaciones', 'Observaciones finales (salen al final del PDF)', 'Ej: Todas las observaciones fueron comunicadas al JO…', 3, true)}`;
 }
@@ -474,6 +474,25 @@ $('pasoMes').addEventListener('click', (e) => {
   guardar();
   const y0 = window.scrollY; pintarMes(); window.scrollTo(0, y0);
 });
+
+function validarMes() {
+  const m = mes();
+  const txt = (k) => String(m[k] || '').trim();
+  const num = (k) => /^\d+$/.test(String(m[k] || '').trim());
+  if (!txt('estadoObra')) return ['Datos del mes: completá el estado actual de la obra.', 'mes-estadoObra'];
+  for (let i = 0; i < m.empresas.length; i++) {
+    const e = m.empresas[i];
+    if (!String(e.nombre || '').trim()) return [`Empresas presentes: escribí el nombre de la empresa ${i + 1} (o quitala).`, `emp-${i}-nombre`];
+    if (!/^\d+$/.test(String(e.personas || '').trim())) return [`Empresas presentes: poné la cantidad de personas de ${String(e.nombre).trim().replace(/\.$/, '')}.`, `emp-${i}-personas`];
+  }
+  if (!txt('inspecciones')) return ['Datos del mes: completá las inspecciones recibidas (si no hubo, escribí "No se recibieron inspecciones").', 'mes-inspecciones'];
+  const nums = [['accidentes', 'accidentes'], ['incidentes', 'incidentes'], ['inducciones', 'inducciones'], ['capMensual', 'capacitación mensual'],
+    ['capEspecificas', 'capacitaciones específicas'], ['apercibimientos', 'apercibimientos'], ['suspensiones', 'suspensiones']];
+  for (const [k, n] of nums) if (!num(k)) return [`Datos del mes: poné la cantidad de ${n} (si no hubo, poné 0).`, 'mes-' + k];
+  if (!m.docs.length && !txt('docsOtros')) return ['Datos del mes: marcá al menos un documento generado en el mes.', 'mes-docsOtros'];
+  if (!txt('tareas')) return ['Datos del mes: completá las tareas desarrolladas durante el mes.', 'mes-tareas'];
+  return null;
+}
 
 function pintarEmpresa() {
   const e = $('empresa');
@@ -1869,6 +1888,15 @@ function validar() {
   if (!estado.tipoInforme) return aviso('Elegí qué informe vas a hacer (paso 1).');
   if (esSub() && !empresaInforme()) return aviso('Escribí el nombre de la empresa subcontratista en el paso 1.');
   if (!estado.obra.trim()) return aviso('Completá la obra o establecimiento en el paso 1.');
+  if (esMensual()) {
+    const em = validarMes();
+    if (em) {
+      aviso(em[0]);
+      if (em[1] && $(em[1])) setTimeout(() => { $(em[1]).scrollIntoView({ block: 'center' }); $(em[1]).focus(); }, 150);
+      else setTimeout(() => $('pasoMes').scrollIntoView({ block: 'start' }), 150);
+      return false;
+    }
+  }
   if (es5S()) { const e5 = validar5S(); if (e5) return aviso(e5); }
   else if (esMaq()) { const em = validarMaq(); if (em) return aviso(em); }
   else if (estado.hallazgos.length === 0) return aviso('Agregá al menos un hallazgo.');
