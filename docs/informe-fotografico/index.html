@@ -45,7 +45,7 @@ header.top p{margin:6px 0 0;color:#b5d4f4;font-size:15px}
   <div class="wrap">
     <img id="logoCab" alt="TOSUD" class="logoCab">
     <h1>Informe fotográfico de HyS y 5S</h1>
-    <p>Informes de HyS (quincenal o mensual) y de 5S (nueva implementación o mantenimiento): sacá las fotos, clasificá cada hallazgo y descargá el PDF. No hace falta usuario: todo queda en tu celular.</p>
+    <p>Informes de HyS, subcontratistas, 5S y máquinas y herramientas: sacá las fotos, completá cada hallazgo y descargá el PDF. No hace falta usuario.</p>
   </div>
 </header>
 
@@ -174,7 +174,6 @@ background:#fde8e8;color:#b3261e;min-height:34px;font-size:13px;margin-top:6px}
       <button type="button" class="btnRojo" id="btnReset">Empezar un informe nuevo</button>
     </div>
     <p class="estado" id="estado"></p>
-    <p class="aviso">Al descargar, una copia de los datos del informe (<b>sin las fotos</b>) se envía al equipo de Higiene y Seguridad que te pasó este link, para estadísticas.</p>
   </section>
 
   <p style="text-align:center;color:var(--mu);font-size:13px;margin:8px 0 30px">Los datos se guardan solo en este dispositivo hasta que empieces un informe nuevo.</p>
@@ -1725,8 +1724,8 @@ $('btnPdf').addEventListener('click', () => {
       $('estado').textContent = 'Listo: el PDF quedó en Descargas.';
       enviarDatos(armarDatos()).then((ok) => {
         $('estado').textContent = ok
-          ? 'Listo: el PDF quedó en Descargas y los datos se enviaron.'
-          : 'Listo: el PDF quedó en Descargas. Los datos se van a enviar cuando haya conexión.';
+          ? 'Listo: el PDF quedó en Descargas.'
+          : 'Listo: el PDF quedó en Descargas.';
       });
     } catch (err) {
       aviso('No se pudo generar el PDF: ' + err.message);
