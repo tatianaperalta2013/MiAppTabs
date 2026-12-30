@@ -87,8 +87,10 @@ header.top p{margin:6px 0 0;color:#b5d4f4;font-size:15px}
 .chip{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:20px;color:var(--az2)}
 </style>
 
+  <section class="paso hidden" id="pasoMes"></section>
+
   <section class="paso" id="pasoHallazgos">
-    <h2>2. Hallazgos</h2>
+    <h2 id="titHallazgos">2. Hallazgos</h2>
     <p class="ayuda">Cada hallazgo lleva al menos una foto. Podés editarlo o borrarlo cuando quieras.</p>
     <div id="lista" class="lista"></div>
     <div id="vacio" class="vacio">Todavía no cargaste hallazgos.</div>
@@ -135,6 +137,17 @@ header.top p{margin:6px 0 0;color:#b5d4f4;font-size:15px}
 .maqCard{border:1px solid var(--li);border-radius:12px;padding:12px;margin-top:12px;background:#fff}
 .maqCab{display:flex;justify-content:space-between;align-items:center;font-size:16px;color:var(--az)}
 .maqCab input.fija{background:#eef2f6;color:#1a3a5c;font-weight:700;border-color:transparent}
+.mesTit{font-size:15px;color:var(--az);margin:18px 0 6px;padding-top:12px;border-top:1px solid var(--li);display:flex;justify-content:space-between;gap:8px;align-items:center}
+.mesNums{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
+.mesNums input{width:100%}
+.empFila{border:1px solid var(--li);border-radius:10px;padding:8px;margin-top:8px;background:#fff}
+.empCab{display:flex;gap:6px;margin-bottom:6px}
+.empCab input{flex:1;min-width:0}
+.empCab .empNum{flex:0 0 70px;text-align:center}
+.empQuitar{flex:0 0 40px;min-height:0;padding:0;background:#fde8e8;color:#b3261e}
+.docsMes{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.docsMes button{min-height:34px;font-size:12.5px;padding:4px 10px;border-radius:18px;background:#f1f4f8;color:var(--ink);border:1.5px solid transparent;width:auto}
+.docsMes button[aria-pressed=true]{background:#e3f2e8;border-color:#00A854;color:#0b5e33;font-weight:700}
 .mQuitar{margin:0;width:auto;padding:0 12px}
 .maqFotos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px}
 .maqFoto{position:relative}
@@ -166,7 +179,7 @@ background:#fde8e8;color:#b3261e;min-height:34px;font-size:13px;margin-top:6px}
 </style>
 
   <section class="paso">
-    <h2>3. Descargar</h2>
+    <h2 id="titDescargar">3. Descargar</h2>
     <p class="ayuda">Se genera el PDF con el mismo formato del informe de la app.</p>
     <div class="acciones" style="margin-top:12px">
       <button type="button" class="btnPri" id="btnPdf">Descargar PDF</button>
@@ -385,6 +398,83 @@ async function cargar() {
 
 // ---------- Datos del informe ----------
 const campos = ['obra', 'fecha', 'autor'];
+// ============ REPORTE MENSUAL: datos del mes ============
+const esMensual = () => estado.tipoInforme === 'mensual';
+const DOCS_MES = ['Registro de entrega de EPP', 'Visita de ART', 'Minutas de reunión', 'Implementación de 5S', 'Capacitaciones mensuales según cronograma',
+  'Capacitaciones específicas', 'Inducciones de HyS', 'Charlas de 5 minutos', 'AST / Permisos de trabajo', 'Permisos diarios de trabajo en altura',
+  'Check list de máquinas y herramientas', 'Check list de equipos de trabajo en altura', 'Check list de disyuntores', 'Apercibimientos y sanciones',
+  'Cálculos y certificaciones', 'Control de documentación de contratistas', 'Registros de cumplimiento Res. 231/96', 'Registro de accidentes y estadística mensual',
+  'Informe de condiciones de máquinas y equipos', 'Registro de mantenimiento de equipos de izaje', 'Informe fotográfico'];
+const mes = () => {
+  if (!estado.mes || typeof estado.mes !== 'object') estado.mes = {};
+  const m = estado.mes;
+  if (!Array.isArray(m.empresas) || !m.empresas.length) m.empresas = [{ nombre: EMPRESA_FIJA, personas: '', tareas: '' }];
+  if (!Array.isArray(m.docs)) m.docs = [];
+  return m;
+};
+const campoMes = (k, etiqueta, ph, filas, ia) => `
+  <label for="mes-${k}">${etiqueta}</label>
+  <textarea id="mes-${k}" data-mes="${k}" rows="${filas || 3}" placeholder="${ph}">${esc(mes()[k] || '')}</textarea>
+  ${ia ? `<button type="button" class="btnIA" data-ia="mes-${k}">✨ Mejorar redacción con IA</button><div class="sugIA hidden" id="sug-mes-${k}"></div>` : ''}`;
+const numMes = (k, etiqueta) => `<div><label for="mes-${k}">${etiqueta}</label><input id="mes-${k}" data-mes="${k}" inputmode="numeric" placeholder="0" value="${esc(mes()[k] || '')}"></div>`;
+const totalPersonas = () => mes().empresas.reduce((t, e) => t + (parseInt(e.personas, 10) || 0), 0);
+function pintarMes() {
+  const m = mes();
+  $('pasoMes').innerHTML = `
+    <h2>2. Datos del mes</h2>
+    <p class="ayuda">Completá lo que corresponda. Lo que dejes vacío no sale en el PDF.</p>
+    <h3 class="mesTit">Estado actual de la obra</h3>
+    ${campoMes('estadoObra', 'Etapa y avance de la obra', 'Ej: La obra se encuentra en etapa de albañilería y carpetería…', 4, true)}
+    <h3 class="mesTit">Empresas presentes en obra <span class="avance">Total: ${totalPersonas()} personas</span></h3>
+    ${m.empresas.map((e, i) => `
+      <div class="empFila">
+        <div class="empCab">
+          <input data-emp="${i}|nombre" value="${esc(e.nombre || '')}" placeholder="Empresa (ej: Ferdieme – electricistas)">
+          <input data-emp="${i}|personas" value="${esc(e.personas || '')}" inputmode="numeric" placeholder="Pers." class="empNum">
+          ${i > 0 ? `<button type="button" class="empQuitar" data-emp-q="${i}" aria-label="Quitar empresa">✕</button>` : ''}
+        </div>
+        <textarea data-emp="${i}|tareas" rows="2" placeholder="Tareas que realizó en el mes (opcional)">${esc(e.tareas || '')}</textarea>
+      </div>`).join('')}
+    <button type="button" class="btnSec" data-emp-add="1" style="width:100%;margin-top:6px">+ Agregar empresa</button>
+    <h3 class="mesTit">Inspecciones recibidas (GCBA, SRT, ART, etc.)</h3>
+    ${campoMes('inspecciones', 'Detalle', 'Ej: Se recibió inspección de la ART el 19/11. Se adjunta en el TACOP. (Dejá vacío si no hubo)', 2)}
+    <h3 class="mesTit">Accidentes – incidentes</h3>
+    <div class="mesNums">${numMes('accidentes', 'Accidentes')}${numMes('incidentes', 'Incidentes')}</div>
+    ${campoMes('accDetalle', 'Detalle (opcional)', 'Ej: 1 accidente (TOSUD). Se adjunta informe en el TACOP.', 2)}
+    <h3 class="mesTit">Capacitaciones – inducciones</h3>
+    <div class="mesNums">${numMes('inducciones', 'Inducciones')}${numMes('capMensual', 'Capacitación mensual')}${numMes('capEspecificas', 'Capacitaciones específicas')}</div>
+    ${campoMes('capDetalle', 'Temas (opcional)', 'Ej: Uso de EPP, riesgo eléctrico, uso de montacargas, plan de evacuación…', 2)}
+    <h3 class="mesTit">Sanciones realizadas</h3>
+    <div class="mesNums">${numMes('apercibimientos', 'Apercibimientos')}${numMes('suspensiones', 'Suspensiones')}</div>
+    ${campoMes('sanDetalle', 'Detalle (opcional)', 'Ej: 1 apercibimiento a TOSUD por no uso de arnés.', 2)}
+    <h3 class="mesTit">Otros documentos generados</h3>
+    <div class="docsMes">${DOCS_MES.map((d) => `<button type="button" data-doc="${esc(d)}" aria-pressed="${m.docs.includes(d)}">${esc(d)}</button>`).join('')}</div>
+    ${campoMes('docsOtros', 'Otros documentos (opcional)', 'Ej: 10 check list según cronograma', 2)}
+    <h3 class="mesTit">Tareas desarrolladas durante el mes</h3>
+    ${campoMes('tareas', 'Tareas de TOSUD y de las empresas', 'Ej: Durante el mes se continuó con el hormigonado de troneras en 4SS…', 5, true)}
+    <h3 class="mesTit">Observaciones / otros comentarios</h3>
+    ${campoMes('observaciones', 'Observaciones finales (salen al final del PDF)', 'Ej: Todas las observaciones fueron comunicadas al JO…', 3, true)}`;
+}
+$('pasoMes').addEventListener('input', (e) => {
+  const t = e.target, d = t.dataset;
+  if (d.mes) mes()[d.mes] = t.value;
+  if (d.emp) {
+    const [i, c] = d.emp.split('|'); mes().empresas[+i][c] = t.value;
+    if (c === 'personas') { const sp = $('pasoMes').querySelector('.mesTit .avance'); if (sp) sp.textContent = `Total: ${totalPersonas()} personas`; }
+  }
+  guardar();
+});
+$('pasoMes').addEventListener('click', (e) => {
+  const add = e.target.closest('[data-emp-add]'), q = e.target.closest('[data-emp-q]'), dc = e.target.closest('[data-doc]');
+  if (!add && !q && !dc) return;
+  const m = mes();
+  if (add) m.empresas.push({ nombre: '', personas: '', tareas: '' });
+  if (q) m.empresas.splice(+q.dataset.empQ, 1);
+  if (dc) { const k = dc.dataset.doc; m.docs = m.docs.includes(k) ? m.docs.filter((x) => x !== k) : m.docs.concat(k); }
+  guardar();
+  const y0 = window.scrollY; pintarMes(); window.scrollTo(0, y0);
+});
+
 function pintarEmpresa() {
   const e = $('empresa');
   e.readOnly = !esSub();
@@ -401,6 +491,10 @@ function pintarTipo() {
   const per = textoPeriodo();
   $('periodoTxt').textContent = per ? `Período: ${per} (según la fecha)` : '';
   pintarEmpresa();
+  $('pasoMes').classList.toggle('hidden', !esMensual());
+  if (esMensual()) pintarMes();
+  $('titHallazgos').textContent = esMensual() ? '3. Condiciones de Higiene y Seguridad (hallazgos)' : '2. Hallazgos';
+  $('titDescargar').textContent = esMensual() ? '4. Descargar' : '3. Descargar';
   $('box5s').classList.toggle('hidden', !es5S());
   $('pasoHallazgos').classList.toggle('hidden', es5S() || esMaq());
   $('paso5s').classList.toggle('hidden', !es5S());
@@ -668,7 +762,7 @@ document.addEventListener('click', (e) => {
   if (u) {
     const campo = u.dataset.usar;
     $(campo).value = $('sug-' + campo).dataset.texto || $(campo).value;
-    $(campo).dispatchEvent(new Event('input'));
+    $(campo).dispatchEvent(new Event('input', { bubbles: true }));
     $('sug-' + campo).classList.add('hidden');
   }
   if (d) $('sug-' + d.dataset.dejar).classList.add('hidden');
@@ -718,6 +812,72 @@ function armarPdf() {
   y += 6;
   if (esSub()) { dato('Contratista principal:', EMPRESA_FIJA, M, AN); y += 6; }
   y += 2;
+
+  // ----- Reporte mensual: datos del mes -----
+  const FIN = PH - M - 8;
+  let nSec = 0;
+  const seccion = (t) => {
+    if (y + 20 > FIN) { doc.addPage(); y = M; }
+    nSec++;
+    doc.setFillColor(...AZUL); doc.rect(M, y, AN, 7, 'F');
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(255, 255, 255);
+    doc.text(`${nSec}) ${t}`, M + 3, y + 5);
+    y += 11;
+  };
+  const parrafo = (t, estilo) => {
+    if (!String(t || '').trim()) return;
+    doc.setFont('helvetica', estilo || 'normal'); doc.setFontSize(9.5); doc.setTextColor(34, 34, 34);
+    doc.splitTextToSize(limpiar(t), AN - 4).forEach((l) => {
+      if (y + 4.6 > FIN) { doc.addPage(); y = M; doc.setFont('helvetica', estilo || 'normal'); doc.setFontSize(9.5); doc.setTextColor(34, 34, 34); }
+      doc.text(l, M + 2, y); y += 4.6;
+    });
+    y += 1.5;
+  };
+  const cifras = (pares) => {
+    const v = pares.filter(([, n]) => String(n || '').trim() !== '');
+    if (v.length) parrafo(v.map(([et, n]) => `${parseInt(n, 10) || 0} ${et}`).join('   ·   '), 'bold');
+  };
+  const vacio = (...ks) => ks.every((k) => !String(mes()[k] || '').trim());
+  if (esMensual()) {
+    const m = mes();
+    if (!vacio('estadoObra')) { seccion('ESTADO ACTUAL DE LA OBRA'); parrafo(m.estadoObra); y += 2; }
+    const emps = m.empresas.filter((e) => (e.nombre || '').trim() || (e.personas || '').trim());
+    if (emps.length) {
+      seccion(`EMPRESAS PRESENTES EN OBRA (total: ${totalPersonas()} personas)`);
+      const c1 = AN * 0.62, c2 = AN - c1;
+      doc.setFillColor(227, 235, 243); doc.rect(M, y - 4, AN, 6, 'F');
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(...AZUL);
+      doc.text('EMPRESA', M + 2, y); doc.text('PERSONAS', M + c1 + c2 / 2, y, { align: 'center' }); y += 6;
+      emps.forEach((e) => {
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(9);
+        const tl = (e.tareas || '').trim() ? doc.splitTextToSize(limpiar(e.tareas), c1 - 6) : [];
+        const alto = 6 + tl.length * 4.2;
+        if (y + alto > FIN) { doc.addPage(); y = M + 4; }
+        doc.setFont('helvetica', 'bold'); doc.setTextColor(34, 34, 34);
+        doc.text(doc.splitTextToSize(limpiar(e.nombre || '-'), c1 - 4)[0], M + 2, y);
+        doc.text(String(parseInt(e.personas, 10) || '-'), M + c1 + c2 / 2, y, { align: 'center' });
+        doc.setFont('helvetica', 'normal'); doc.setTextColor(70, 70, 70);
+        tl.forEach((l, i) => doc.text(l, M + 5, y + 4.6 + i * 4.2));
+        y += alto; doc.setDrawColor(224, 224, 224); doc.setLineWidth(0.2); doc.line(M, y - 3.5, PW - M, y - 3.5);
+      });
+      y += 3;
+    }
+    seccion('INSPECCIONES RECIBIDAS (GCBA – SRT – ART – ETC.)');
+    parrafo(vacio('inspecciones') ? 'No se recibieron inspecciones durante el período.' : m.inspecciones); y += 2;
+    seccion('ACCIDENTES – INCIDENTES');
+    cifras([['accidente(s)', m.accidentes || '0'], ['incidente(s)', m.incidentes || '0']]); parrafo(m.accDetalle); y += 2;
+    seccion('CAPACITACIONES – INDUCCIONES');
+    cifras([['inducción(es)', m.inducciones], ['capacitación mensual', m.capMensual], ['capacitación(es) específica(s)', m.capEspecificas]]); parrafo(m.capDetalle); y += 2;
+    seccion('SANCIONES REALIZADAS');
+    cifras([['apercibimiento(s)', m.apercibimientos || '0'], ['suspensión(es)', m.suspensiones || '0']]); parrafo(m.sanDetalle); y += 2;
+    if (m.docs.length || !vacio('docsOtros')) {
+      seccion('OTROS DOCUMENTOS GENERADOS');
+      m.docs.forEach((d) => parrafo('-  ' + d));
+      parrafo(m.docsOtros); y += 2;
+    }
+    if (!vacio('tareas')) { seccion('TAREAS DESARROLLADAS DURANTE EL MES'); parrafo(m.tareas); y += 2; }
+    seccion('CONDICIONES DE HIGIENE Y SEGURIDAD (ACCIONES A TOMAR: NUEVAS Y PENDIENTES)');
+  }
 
   // Resumen por S (solo 5S)
   let lista = estado.hallazgos;
@@ -815,6 +975,13 @@ function armarPdf() {
       y += altoFila;
     });
   });
+
+  // Observaciones finales (reporte mensual)
+  if (esMensual() && String(mes().observaciones || '').trim()) {
+    y += 6;
+    seccion('OBSERVACIONES');
+    parrafo(mes().observaciones);
+  }
 
   // Referencias
   if (y + 22 > PH - M - 8) { doc.addPage(); y = M; }
@@ -1739,7 +1906,7 @@ $('btnCompartir').addEventListener('click', async () => {
 });
 $('btnReset').addEventListener('click', () => {
   confirmar('¿Empezar un informe nuevo? Se borran los hallazgos de este informe (la empresa y tu nombre se mantienen).', 'Empezar nuevo', () => {
-    estado.hallazgos = []; estado.obra = ''; estado.fecha = hoy(); estado.informeId = nuevoId(); estado.s5 = null; estado.maq = [];
+    estado.hallazgos = []; estado.obra = ''; estado.fecha = hoy(); estado.informeId = nuevoId(); estado.s5 = null; estado.maq = []; estado.mes = null;
     ultimoPdf = null; $('btnCompartir').classList.add('hidden'); $('estado').textContent = '';
     pintarDatos(); pintarLista(); guardar();
   });
