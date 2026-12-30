@@ -1823,7 +1823,21 @@ cargar().then(() => {
   if (estado.tipoInforme && !TIPOS_INFORME[estado.tipoInforme]) estado.tipoInforme = '';
   pintarDatos(); pintarLista();
   if (estado.pendientes && estado.pendientes.length) enviarDatos(null);
+  moverAlLinkNuevo();
 });
+// El link viejo (github.io) pasa al nuevo (audithys.web.app).
+// Si hay un informe a medio hacer o datos sin enviar, no se redirige: se avisa para no perder nada.
+function moverAlLinkNuevo() {
+  if (!/github\.io$/.test(location.hostname)) return;
+  const NUEVO = 'https://audithys.web.app/informe-fotografico/';
+  const aMedias = (estado.hallazgos && estado.hallazgos.length) || (Array.isArray(estado.maq) && estado.maq.some((m) => (m.fotos && m.fotos.length) || (m.desc || '').trim()))
+    || (estado.s5 && JSON.stringify(estado.s5).includes('data:image')) || (estado.pendientes && estado.pendientes.length);
+  if (!aMedias) { location.replace(NUEVO); return; }
+  const b = document.createElement('div');
+  b.style.cssText = 'position:sticky;top:0;z-index:50;background:#fff4e5;border-bottom:3px solid #F4A836;padding:12px 16px;font-size:15px;line-height:1.4;color:#1a3a5c';
+  b.innerHTML = '<b>Este link cambió.</b> Terminá y descargá el informe que tenés cargado, y desde ahora usá el link nuevo: <a href="' + NUEVO + '" style="color:#1a3a5c;font-weight:700">audithys.web.app/informe-fotografico</a>';
+  document.body.prepend(b);
+}
 }
 </script>
 </body>
